@@ -27,6 +27,7 @@ git tag "v$V"
 git push -q origin main "v$V"
 gh release create "v$V" --title "Slicer $V" --notes "$IZOH" "$O/Slicer.dmg" "$O/Slicer.zip" "$O/versiya.json"
 # versiya.json oxirida: ilova yangi raqamni fayl tayyor bo'lgandagina ko'radi
-rsync -a --chmod=D755,F644 "$O/Slicer.dmg" "$O/Slicer.zip" sayt/index.html sayt/ornat.sh rasm/ekran.png contabo:/var/www/slicer/
-rsync -a --chmod=F644 "$O/versiya.json" contabo:/var/www/slicer/
+scp -q "$O/Slicer.dmg" "$O/Slicer.zip" sayt/index.html sayt/ornat.sh rasm/ekran.png contabo:/var/www/slicer/
+scp -q "$O/versiya.json" contabo:/var/www/slicer/
+ssh contabo 'chmod 644 /var/www/slicer/*'
 echo "chiqarildi: v$V"
