@@ -58,6 +58,7 @@ export const tayanchKerak = (a) => a.osilma > 60;
 export function yig(prof, s, a, o) {
   const p = { ...prof.sifat[s.sifat] }, f = { ...prof.plastik[s.plastik], ...MATERIAL[s.plastik] }, m = { ...prof.printer };
   const izoh = {};
+  p.flush_multiplier = '1';
   // Birinchi qatlam sekin: yaxshiroq yopishadi (zavodda 60 va 95)
   p.initial_layer_speed = '30'; p.initial_layer_infill_speed = '50';
   p.sparse_infill_pattern = s.naqsh;
@@ -87,8 +88,26 @@ export const BOLIM = [
   ['Devor va ichi', 'process', { wall_loops: 'Devorlar soni', wall_generator: 'Devor usuli', wall_sequence: 'Devorlar tartibi', top_shell_layers: 'Ust qatlamlar soni', bottom_shell_layers: 'Past qatlamlar soni', sparse_infill_density: 'Infill foizi', sparse_infill_pattern: 'Infill turi', infill_direction: 'Infill burchagi', infill_wall_overlap: 'Infill devorga kirishi' }],
   ['Tezlik, mm/s', 'process', { outer_wall_speed: 'Tashqi devor', inner_wall_speed: 'Ichki devor', sparse_infill_speed: 'Infill', internal_solid_infill_speed: 'Ichki toʻliq qatlam', top_surface_speed: 'Ustki yuza', initial_layer_speed: 'Birinchi qatlam devori', initial_layer_infill_speed: 'Birinchi qatlam ichi', bridge_speed: 'Koʻprik', travel_speed: 'Boʻsh yurish', default_acceleration: 'Tezlanish, mm/s²', outer_wall_acceleration: 'Tashqi devor tezlanishi' }],
   ['Yopishish', 'process', { brim_type: 'Hoshiya turi', brim_width: 'Hoshiya eni, mm', brim_object_gap: 'Hoshiya va detal orasi, mm', skirt_loops: 'Atrofidagi chiziqlar soni', raft_layers: 'Raft qatlamlari' }],
+  ['Koʻp rang', 'process', { flush_multiplier: 'Rang tozalash koeffitsiyenti', flush_into_infill: 'Eski rangni infillga siqish (1/0)', flush_into_support: 'Eski rangni tayanchga siqish (1/0)', prime_volume: 'Minora hajmi, mm³' }],
   ['Tayanch', 'process', { enable_support: 'Tayanch (1/0)', support_type: 'Tayanch turi', support_threshold_angle: 'Qaysi burchakdan boshlab', support_top_z_distance: 'Detal bilan orasi, mm', support_on_build_plate_only: 'Faqat stoldan (1/0)', support_interface_top_layers: 'Oraliq qatlamlar', bridge_no_support: 'Koʻprikka tayanchsiz (1/0)' }],
   ['Plastik', 'filament', { nozzle_temperature: 'Soplo, °C', nozzle_temperature_initial_layer: 'Soplo birinchi qatlamda, °C', textured_plate_temp: 'Stol, °C', textured_plate_temp_initial_layer: 'Stol birinchi qatlamda, °C', filament_flow_ratio: 'Oqim koeffitsiyenti', filament_max_volumetric_speed: 'Eng koʻp oqim, mm³/s', pressure_advance: 'Pressure advance', fan_min_speed: 'Shamol eng kam, %', fan_max_speed: 'Shamol eng koʻp, %', close_fan_the_first_x_layers: 'Shamolsiz qatlamlar soni', full_fan_speed_layer: 'Shamol toʻliq boʻladigan qatlam', slow_down_layer_time: 'Qatlam eng kam vaqti, s', filament_retraction_length: 'Orqaga tortish (nil: printerniki)' }],
   ['Printer', 'printer', { retraction_length: 'Orqaga tortish, mm', retraction_speed: 'Tortish tezligi', z_hop: 'Koʻtarilib yurish, mm', nozzle_diameter: 'Soplo diametri, mm', printable_height: 'Eng baland detal, mm', machine_start_gcode: 'Boshlangʻich kod', machine_end_gcode: 'Tugash kodi', layer_change_gcode: 'Qatlam almashganda kod' }],
 ];
 export const YASHIRIN = new Set(['name', 'type', 'from', 'version', 'filament_settings_id', 'print_settings_id', 'printer_settings_id', 'bed_type']);
+
+// Rang almashganda soplodan qancha eski plastik siqib chiqariladi, mm3. Creality Print'dagi hisob bilan bir xil:
+// ochroq rangga o'tishda ko'proq. Koeffitsiyent "Hamma sozlamalar"dan o'zgaradi.
+export function tozalashHajmi(ranglar, qolda) {
+  const hsv = ([r, g, b]) => { const M = Math.max(r, g, b), d = M - Math.min(r, g, b); const h = !d ? 0 : M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * Math.PI / 3, M ? d / M : 0, M]; };
+  const R = ranglar.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255)), nur = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  const m = [];
+  for (const a of R) for (const b of R) {
+    if (a === b) { m.push('0'); continue; }
+    const [h1, s1, v1] = hsv(a), [h2, s2, v2] = hsv(b), n1 = nur(a), n2 = nur(b);
+    let hs = Math.min(1.2, Math.hypot(Math.cos(h1) * s1 * v1 - Math.cos(h2) * s2 * v2, Math.sin(h1) * s1 * v1 - Math.sin(h2) * s2 * v2)), yor;
+    if (n2 >= n1) yor = (n2 - n1) ** 0.7 * 560; else { yor = (n1 - n2) * 80; hs = Math.min(0.67 * v2 + 0.33 * v1, hs); }
+    hs *= 230;
+    m.push(`${Math.round(Math.max(60, Math.sqrt(hs * hs + yor * yor + hs * yor)) + 83)}`);
+  }
+  return { flush_volumes_matrix: m, flush_multiplier: [`${qolda.flush_multiplier ?? 1}`] };
+}

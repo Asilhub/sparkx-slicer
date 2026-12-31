@@ -1,6 +1,6 @@
 # Slicer
 
-Creality SPARKX i7 (0.4 mm soplo) uchun o'zbekcha, sodda slicer. Mac ilovasi. Kesish dvigateli: [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer).
+Creality SPARKX i7 (0.4 mm soplo) uchun o'zbekcha, sodda slicer. Mac ilovasi. Dvigateli: [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer).
 
 ![Slicer oynasi](rasm/ekran.png)
 
@@ -18,21 +18,22 @@ Yoki [Slicer.dmg](https://github.com/Asilhub/sparkx-slicer/releases/latest/downl
 
 Kerak: macOS 14+, Apple Silicon (M1 va yangiroq). STEP fayllar uchun FreeCAD ham kerak.
 
-Birinchi ochganda pastdagi **Manzil** tugmasini bosib, printer IP manzilini kiriting.
+Printerni ilova tarmoqdan o'zi topadi. Topmasa, tepadagi **Printer** tugmasida manzilini kiriting.
 
 ## Yangilanish
 
-Yangi versiya chiqsa, ilova pastida "yangilash" tugmasi chiqadi. Bir bosishda yuklaydi, imzosini tekshiradi va qayta ochiladi. Ilova yangilanishni GitHub'dan, u ishlamasa idrokedu.uz serveridan so'raydi, boshqa ma'lumot yubormaydi.
+Yangi versiya chiqsa, o'ng panel pastida "yangilash" tugmasi chiqadi. Bir bosishda yuklaydi, imzosini tekshiradi va qayta ochiladi. Ilova yangilanishni GitHub'dan, u ishlamasa idrokedu.uz serveridan so'raydi, boshqa ma'lumot yubormaydi.
 
 ## Imkoniyatlar
 
 - STL, 3MF, STEP, OBJ; PLA, PETG, TPU, ABS
 - Tayanch va hoshiyani detalga qarab o'zi tanlaydi
-- 14 xil infill, ichini kesib ko'rish
-- CFS uyasini tanlash (bir rangli chop)
+- 14 xil infill, ichini ochib ko'rish
+- Ko'p rangli chop (CFS): qismlarga alohida rang, yuzani bo'yash, balandlik bo'yicha rang; 3MF ichidagi ranglar ham o'qiladi
+- Printerni o'zi topadi, holati, qatlami, gradusi, CFS uyalari va kamerasi; pauza, davom, to'xtatish
 - Printerga yuborish yoki darhol chop etish, "Tez chop"
 
-Hali yo'q: ko'p rangli chop, bir stolga bir nechta detal.
+Ko'p rangli chop hali haqiqiy printerda sinab koʻrilmagan: avval kichik detalda tekshiring. Ko'p rangda hamma uyadagi plastik bir turda bo'lishi kerak. Hali yo'q: bir stolga bir nechta detal.
 
 > Profillar faqat SPARKX i7 uchun. Boshqa printerda ishlatmang.
 
@@ -48,9 +49,9 @@ Hali yo'q: ko'p rangli chop, bir stolga bir nechta detal.
 
 - `./build.sh` yig'adi, `./build.sh ornat` /Applications'ga ham qo'yadi (Xcode buyruq qatori vositalari kerak)
 - `./chiqar.sh 1.2 "Nima o'zgardi"` yangi versiyani GitHub'ga va serverga chiqaradi (imzo kaliti `~/.config/slicer/imzo.key`)
-- `Sources/` oyna, dvigatel, printer (Moonraker), yangilanish; `Resources/web/` interfeys; `Resources/profil/` i7 profillari (`asboblar/profil_yasa.py`)
+- `Sources/` oyna (SwiftUI), dvigatel, printer (Moonraker), yangilanish; `Resources/web/` 3D ko'rinish va mantiq; `Resources/profil/` i7 profillari (`asboblar/profil_yasa.py`)
 - Sinov: `SLICER_SINOV=skript.js SLICER_MALUMOT=/tmp/x PRINTER=127.0.0.1:7801 Slicer.app/Contents/MacOS/Slicer` skriptni ilova ichida bajaradi va rasmini chiqaradi
 
 ## Litsenziya
 
-[AGPL-3.0](LICENSE). Printer profillari Creality Print (AGPL-3.0) profillaridan olingan va o'zgartirilgan. Ichida: three.js va Phosphor Icons (MIT). Creality bilan aloqasi yo'q.
+[AGPL-3.0](LICENSE). Printer profillari Creality Print (AGPL-3.0) profillaridan olingan va o'zgartirilgan. Ichida: three.js (MIT). Creality bilan aloqasi yo'q.

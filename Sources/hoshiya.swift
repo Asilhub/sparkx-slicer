@@ -13,31 +13,36 @@ private func qiymat(_ q: Substring, _ harf: Character) -> Double? {
 
 func ikkiQavatHoshiya(_ s: String) -> String {
     let belgi = "\n;LAYER_CHANGE\n"
-    guard let q1 = s.range(of: belgi), let q2 = s.range(of: belgi, range: q1.upperBound..<s.endIndex),
-          let tur2 = s.range(of: "\n;TYPE:", range: q2.upperBound..<s.endIndex) else { return s }
+    guard let q1 = s.range(of: belgi), let q2 = s.range(of: belgi, range: q1.upperBound..<s.endIndex) else { return s }
     let oxir = s.range(of: belgi, range: q2.upperBound..<s.endIndex)?.lowerBound ?? s.endIndex
-    guard tur2.lowerBound < oxir else { return s }
 
     var p = Nuqta(), z = 0.0, f = "1800", tortish = 0.8, eni = 0.45, boyi = [0.0, 0.0], tur = ""
     var chiziqlar: [(Nuqta, Nuqta, Double)] = [], hoshiyaEni = 0.5, hoshiyaF = "3600"   // boshi, oxiri, 1 mm ga plastik
     // 2-qatlam chiziqlarigacha masofa, 0.1 mm katakda, 0.6 mm gacha
     let N = 2700, uzoq = 0.6
     var masofa = [Float](repeating: Float(uzoq), count: N * N)
-    var qayt: (Nuqta, Double, String)?   // qo'shiladigan joydagi holat
+    var qayt: (Nuqta, Double, String)?, joy2 = s.endIndex   // qo'shiladigan joy va undagi holat
 
     for (n, bolak) in [s[q1.upperBound..<q2.lowerBound], s[q2.upperBound..<oxir]].enumerated() {
         for l in bolak.split(separator: "\n") {
-            if l.hasPrefix(";TYPE:") { if n == 1, qayt == nil { qayt = (p, z, f) }; tur = String(l.dropFirst(6)); continue }
+            if l.hasPrefix(";TYPE:") {
+                tur = String(l.dropFirst(6))
+                if n == 1, qayt == nil, tur != "Prime tower" { qayt = (p, z, f); joy2 = l.startIndex }   // minoradan keyin, detal boshlanishidan oldin
+                continue
+            }
             if l.hasPrefix(";WIDTH:") { eni = Double(l.dropFirst(7)) ?? eni; continue }
             if l.hasPrefix(";HEIGHT:"), boyi[n] == 0 { boyi[n] = Double(l.dropFirst(8)) ?? 0; continue }
-            if l.hasPrefix("G2 ") || l.hasPrefix("G3 ") { return s }   // yoyli kod qo'lda yoqilgan bo'lsa, tegmaymiz
+            if l.hasPrefix("G2 ") || l.hasPrefix("G3 ") {
+                if qiymat(l, "X") != nil || qiymat(l, "Y") != nil { return s }   // yoyli kod qo'lda yoqilgan bo'lsa, tegmaymiz
+                z = qiymat(l, "Z") ?? z; continue                                // rang almashishdan oldingi aylanib ko'tarilish
+            }
             guard l.hasPrefix("G1 ") || l.hasPrefix("G0 ") else { continue }
             if let v = l.split(separator: " ").first(where: { $0.first == "F" }) { f = String(v.dropFirst()) }
             if let v = qiymat(l, "Z") { z = v }
             let a = p, e = qiymat(l, "E") ?? 0
             p.x = qiymat(l, "X") ?? p.x; p.y = qiymat(l, "Y") ?? p.y
             let u = hypot(p.x - a.x, p.y - a.y)
-            if u == 0, e < 0 { tortish = -e }
+            if u == 0, e < 0, e > -2 { tortish = -e }   // -2 va undan ko'pi rang almashtirish kodidan
             guard e > 0, u > 0 else { continue }
             if n == 0 {
                 if tur == "Brim" { chiziqlar.append((a, p, e / u)); hoshiyaEni = eni; hoshiyaF = f }
@@ -67,7 +72,7 @@ func ikkiQavatHoshiya(_ s: String) -> String {
     func r(_ v: Double, _ k: Int = 3) -> String { String(format: "%.\(k)f", v) }
     let tepa = r(qz + 0.4), past = r(qz), k = boyi[1] / boyi[0]
     let tezlik = r((Double(hoshiyaF) ?? 1800) * 2, 0)   // plastik ustiga, shuning uchun birinchi qatlamdan ikki barobar tez
-    var chiq = "\n;TYPE:Brim\n;WIDTH:\(r(hoshiyaEni, 2))\n", hozir = qp, enUlush = 1.0, chizildi = false
+    var chiq = ";TYPE:Brim\n;WIDTH:\(r(hoshiyaEni, 2))\n", hozir = qp, enUlush = 1.0, chizildi = false
     func kochish(_ b: Nuqta) {
         let u = hypot(b.x - hozir.x, b.y - hozir.y)
         if u > 0.6 { chiq += "G1 E-\(r(tortish, 2)) F1800\nG1 Z\(tepa) F1200\nG1 X\(r(b.x)) Y\(r(b.y)) F24000\nG1 Z\(past) F1200\nG1 E\(r(tortish, 2)) F1800\n" }
@@ -94,6 +99,6 @@ func ikkiQavatHoshiya(_ s: String) -> String {
     }
     guard chizildi else { return s }
     kochish(qp)
-    chiq += "G1 F\(qf)"
-    return String(s[..<tur2.lowerBound]) + chiq + String(s[tur2.lowerBound...])
+    chiq += "G1 F\(qf)\n"
+    return String(s[..<joy2]) + chiq + String(s[joy2...])
 }

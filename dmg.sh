@@ -12,32 +12,9 @@ tiffutil -cathidpicheck "$T/1.png" "$T/2.png" -out "$T/d/.background/fon.tiff" >
 cp -R Slicer.app "$T/d/"
 ln -s /Applications "$T/d/Applications"
 hdiutil create -quiet -volname Slicer -srcfolder "$T/d" -fs HFS+ -format UDRW "$T/rw.dmg"
-hdiutil attach -quiet -noautoopen "$T/rw.dmg"
+hdiutil attach -quiet -nobrowse "$T/rw.dmg"
 cp Resources/AppIcon.icns /Volumes/Slicer/.VolumeIcon.icns && SetFile -a C /Volumes/Slicer 2>/dev/null || true
-osascript <<'A' || echo "Eslatma: oyna bezagi qo'yilmadi (Finder ruxsati yo'q)"
-with timeout of 25 seconds
-tell application "Finder"
-  tell disk "Slicer"
-    open
-    set w to container window
-    set current view of w to icon view
-    set toolbar visible of w to false
-    set statusbar visible of w to false
-    set bounds of w to {300, 200, 900, 608}
-    set o to icon view options of w
-    set arrangement of o to not arranged
-    set icon size of o to 112
-    set text size of o to 13
-    set background picture of o to file ".background:fon.tiff"
-    set position of item "Slicer.app" of w to {160, 190}
-    set position of item "Applications" of w to {440, 190}
-    update without registering applications
-    delay 1
-    close
-  end tell
-end tell
-end timeout
-A
+cp asboblar/dmg.DS_Store /Volumes/Slicer/.DS_Store   # oyna bezagi (fon, belgilar joyi) tayyor: Finder oynasi ochilmaydi
 sync
 hdiutil detach -quiet /Volumes/Slicer
 hdiutil convert -quiet "$T/rw.dmg" -format UDZO -ov -o ornatuvchi/Slicer.dmg

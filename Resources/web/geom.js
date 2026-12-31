@@ -118,3 +118,32 @@ export function stlYoz(p) {
   }
   return b;
 }
+
+// Yonma-yon uchburchaklar: har uchburchakning 3 qirrasi bo'yicha qo'shnisi (-1: yo'q)
+export function qoshnilar(p) {
+  const n = p.length / 9, uch = new Int32Array(n * 3), ix = new Map(), Q = new Int32Array(n * 3).fill(-1), qirra = new Map();
+  for (let i = 0; i < n * 3; i++) {
+    const k = `${Math.round(p[i * 3] * 1000)},${Math.round(p[i * 3 + 1] * 1000)},${Math.round(p[i * 3 + 2] * 1000)}`;
+    let v = ix.get(k); if (v === undefined) { v = ix.size; ix.set(k, v); } uch[i] = v;
+  }
+  for (let i = 0; i < n * 3; i++) {
+    const a = uch[i], b = uch[i % 3 === 2 ? i - 2 : i + 1]; if (a === b) continue;
+    const k = a < b ? a * 67108864 + b : b * 67108864 + a, j = qirra.get(k);
+    if (j === undefined) qirra.set(k, i); else { Q[i] = Math.floor(j / 3); Q[j] = Math.floor(i / 3); qirra.delete(k); }
+  }
+  return Q;
+}
+
+// boshi'dan yonma-yon tarqaladi. daraja berilsa, undan o'tkir qirrada to'xtaydi (yuza), berilmasa butun bo'lak
+export function tarqat(p, Q, boshi, daraja) {
+  const chek = daraja === undefined ? -2 : Math.cos(daraja * Math.PI / 180), kor = new Uint8Array(p.length / 9), nav = [boshi]; kor[boshi] = 1;
+  for (let k = 0; k < nav.length; k++) {
+    const i = nav[k], a = chek > -2 ? normal(p, i * 9) : null;
+    for (let e = 0; e < 3; e++) {
+      const j = Q[i * 3 + e]; if (j < 0 || kor[j]) continue;
+      if (a) { const b = normal(p, j * 9); if (a[3] && b[3] && a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < chek) continue; }
+      kor[j] = 1; nav.push(j);
+    }
+  }
+  return nav;
+}
