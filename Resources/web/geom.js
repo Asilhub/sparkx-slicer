@@ -147,3 +147,54 @@ export function tarqat(p, Q, boshi, daraja) {
   }
   return nav;
 }
+
+// ---------- Bo'yash uchun tanlash ----------
+const YUZA_BURCHAK = 25, CHUQUR = 3;   // shu burchakdan o'tkir qirrada yuza tugaydi; yozuv va naqsh shundan (mm) chuqur yoki baland emas
+
+// R yuzasi ichidagi yozuv va naqshlar: faqat shu yuza bilan o'ralgan, sayoz bo'laklar
+function ichidagilar(p, Q, R) {
+  const n = p.length / 9, belgi = new Uint8Array(n), chiq = []; for (const i of R) belgi[i] = 1;
+  const quti = () => [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  const qosh = (b, a) => { for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], p[a + k]); b[k + 3] = Math.max(b[k + 3], p[a + k]); } };
+  const uz = (b) => Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]);
+  const rb = quti(); for (const i of R) for (let k = 0; k < 9; k += 3) qosh(rb, i * 9 + k);
+  for (const r of R) for (let e = 0; e < 3; e++) {
+    const s = Q[r * 3 + e]; if (s < 0 || belgi[s]) continue;
+    const nav = [s], cb = quti(), chet = []; belgi[s] = 2;           // R'ga kirmasdan tarqaladi
+    for (let k = 0; k < nav.length; k++) for (let j = 0; j < 3; j++) {
+      const t = Q[nav[k] * 3 + j]; if (t < 0) continue;
+      if (belgi[t] === 1) { const a = nav[k] * 9 + j * 3, b = nav[k] * 9 + ((j + 1) % 3) * 3; qosh(cb, a); qosh(cb, b); chet.push([p[a], p[a + 1], p[a + 2], normal(p, t * 9)]); } else if (!belgi[t]) { belgi[t] = 2; nav.push(t); }
+    }
+    if (uz(cb) > 0.9 * uz(rb)) continue;                             // yuzaning tashqi chegarasi: detalning qolgan qismi
+    const qadam = Math.max(1, Math.floor(chet.length / 300)), nuq = chet.filter((_, k) => k % qadam === 0 && chet[k][3][3]);
+    if (!nuq.length) continue;
+    const chuqur = (a) => { let m = Infinity, d = 0; for (const c of nuq) { const x = p[a] - c[0], y = p[a + 1] - c[1], z = p[a + 2] - c[2], l = x * x + y * y + z * z; if (l < m) { m = l; d = Math.abs(x * c[3][0] + y * c[3][1] + z * c[3][2]); } } return d; };
+    const ust = []; let sayoz = true;                                // ust: "O" harfining o'rtasidek, yuzaning o'zida yotgan orolchalar
+    for (const t of nav) {
+      const d = Math.max(chuqur(t * 9), chuqur(t * 9 + 3), chuqur(t * 9 + 6)); if (d > CHUQUR) { sayoz = false; break; }
+      const a = normal(p, t * 9); ust.push(d < 0.05 && nuq.some((c) => a[0] * c[3][0] + a[1] * c[3][1] + a[2] * c[3][2] > 0.98));
+    }
+    if (sayoz) chiq.push({ hammasi: nav, naqsh: nav.filter((_, k) => !ust[k]) });
+  }
+  return chiq;
+}
+
+// Bosilgan joyga mos uchburchaklar. usul: 'yuza' (yozuvi bilan; harf bosilsa o'sha harf), 'yozuv' (yuzadagi hamma yozuv), 'butun' (butun bo'lak)
+export function boyashTanla(p, Q, tri, usul) {
+  if (usul === 'butun') return tarqat(p, Q, tri);
+  const R = tarqat(p, Q, tri, YUZA_BURCHAK), ich = ichidagilar(p, Q, R);
+  // Bosilgan joyning o'zi yozuv ichida bo'lishi mumkin: atrofidagi yuzalardan uni o'rab turganini qidiramiz
+  const korildi = new Set(R); let chet = [R];
+  for (let qadam = 0, soni = 0; qadam < 4 && soni < 24; qadam++) {
+    const keyingi = [];
+    for (const l of chet) for (const i of l) for (let e = 0; e < 3; e++) {
+      const j = Q[i * 3 + e]; if (j < 0 || korildi.has(j) || soni >= 24) continue;
+      const Y = tarqat(p, Q, j, YUZA_BURCHAK); for (const k of Y) korildi.add(k); keyingi.push(Y); soni++;
+      const f = ichidagilar(p, Q, Y), bu = f.find((x) => x.naqsh.includes(tri));
+      if (bu) return usul === 'yozuv' ? f.flatMap((x) => x.naqsh) : bu.naqsh;
+    }
+    chet = keyingi;
+  }
+  if (usul === 'yozuv') return ich.flatMap((x) => x.naqsh);
+  return R.concat(...ich.map((x) => x.hammasi));
+}

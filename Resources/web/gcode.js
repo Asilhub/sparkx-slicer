@@ -3,11 +3,11 @@
 export const TURLAR = [
   ['Tashqi devor', '#d5d8dc', /outer|external|overhang wall/i],
   ['Ichki devor', '#979da5', /inner wall|perimeter/i],
-  ['Ust va past yuza', '#5d7894', /surface|solid|bridge|ironing/i],
-  ['Infill', '#f0a030', /infill/i],
+  ['Usti va tagi', '#5d7894', /surface|solid|bridge|ironing/i],
+  ['Ichki toʻldirish', '#f0a030', /infill/i],
   ['Tayanch', '#5c9a72', /support/i],
-  ['Hoshiya', '#7f7596', /brim|skirt/i],
-  ['Tozalash minorasi', '#8a6d5a', /prime tower|wipe tower/i],
+  ['Yopishtiruvchi chet', '#7f7596', /brim|skirt/i],
+  ['Rang tozalash ustuni', '#8a6d5a', /prime tower|wipe tower/i],
 ];
 const turi = (s) => { const i = TURLAR.findIndex((t) => t[2].test(s)); return i < 0 ? 2 : i; };
 
@@ -24,7 +24,7 @@ export function gcodeOqi(s) {
   const seg = new Yigich();              // x1,y1,x2,y2, z,en,qalinlik,tur + 16 * uya
   let uya = 0, chiqindi = 0;            // hozirgi CFS uyasi; rang almashganda to'kilgan plastik, mm
   const minora = [Infinity, Infinity, -Infinity, -Infinity];
-  const qatlam = [];                     // har qatlam boshlangan kesma raqami
+  const turlar = new Set(), qatlam = [];                     // har qatlam boshlangan kesma raqami
   const z_ = [], cfg = {};
   let x = 0, y = 0, z = 0, t = 2, h = 0.2, w = 0.42, nisbiy = false, boshlandi = false;
   const ch = [Infinity, Infinity, -Infinity, -Infinity];
@@ -32,7 +32,7 @@ export function gcodeOqi(s) {
   let i = 0;
   const son = (q, harf) => { const k = q.indexOf(harf); return k < 0 ? NaN : parseFloat(q.slice(k + 1)); };
   const chiz = (x2, y2) => {
-    seg.qosh(x, y, x2, y2, z, w, h, t + 16 * uya);
+    turlar.add(t); seg.qosh(x, y, x2, y2, z, w, h, t + 16 * uya);
     const c = t === 6 ? minora : ch;
     c[0] = Math.min(c[0], x, x2); c[1] = Math.min(c[1], y, y2); c[2] = Math.max(c[2], x, x2); c[3] = Math.max(c[3], y, y2);
   };
@@ -75,5 +75,5 @@ export function gcodeOqi(s) {
     else if (/^M1[49]0 S/.test(q)) buyruq.stol.push(+q.slice(6));
     else if (/^M10[49] S/.test(q)) buyruq.soplo.push(+q.slice(6));
   }
-  return { seg: seg.ol(), qatlam, z: z_, cfg, chegara: ch, minora, chiqindi, buyruq };
+  return { seg: seg.ol(), qatlam, z: z_, cfg, chegara: ch, minora, turlar, chiqindi, buyruq };
 }

@@ -85,8 +85,18 @@ export function sahnaYasa(canvas) {
     Object.assign(s.uniforms, baland);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tri; varying float vTri; varying float vZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTri = tri; vZ = position.z;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTri; varying float vZ; uniform float bz[8]; uniform float bu[8]; uniform vec3 uyaR[4];')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nint u = int(vTri + 0.5); for (int i = 0; i < 8; i++) if (vZ > bz[i]) u = int(bu[i] + 0.5); diffuseColor.rgb = uyaR[u];');
+      .replace('#include <color_fragment>', '#include <color_fragment>\nint u = int(vTri + 0.5); bool sinov = u > 7; if (sinov) u -= 8; for (int i = 0; i < 8; i++) if (vZ > bz[i]) u = int(bu[i] + 0.5); diffuseColor.rgb = sinov ? mix(uyaR[u], vec3(1.0), 0.35) : uyaR[u];');
   };
+
+  // Detal o'lchamlari: uchta chiziq, yonida nomi va mm
+  const olchovG = new THREE.Group(); olchovG.visible = false; sahna.add(olchovG);
+  function yozuv(matn, rang, joy) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), sh = '600 44px -apple-system'; x.font = sh;
+    c.width = Math.ceil(x.measureText(matn).width) + 36; c.height = 68;
+    x.fillStyle = rang; x.beginPath(); x.roundRect(0, 0, c.width, 68, 18); x.fill(); x.font = sh; x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(matn, 18, 35);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, sizeAttenuation: false, toneMapped: false })); m.scale.set(0.021 * c.width / 68, 0.021, 1); m.position.set(...joy); m.renderOrder = 6; return m;
+  }
 
   const api = {
     kam, boshqar, chiz, soya, modelM, arvoh,
@@ -114,7 +124,7 @@ export function sahnaYasa(canvas) {
     ipRang(ichi) { TURLAR.forEach((t, i) => uni.rang.value[i].set(t[1])); uni.kopR.value = ichi ? 0 : 1; chiz(); },
     // Printer ekrani uchun detalning kichik rasmi (stolsiz, foni shaffof)
     surat(oq) {
-      const fon = sahna.background, kor = [stol, tag, tor, arvoh, modelM, yolM].map((o) => [o, o?.visible]), n = Math.max(...oq);
+      const fon = sahna.background, kor = [stol, tag, tor, arvoh, modelM, yolM, olchovG].map((o) => [o, o?.visible]), n = Math.max(...oq);
       const W = render.domElement.width, H = render.domElement.height, pr = render.getPixelRatio();
       const k = new THREE.PerspectiveCamera(30, 1, 5, 4000); k.up.set(0, 0, 1);
       const b = new THREE.Box3().setFromBufferAttribute(modelM.geometry.getAttribute('position')).getBoundingSphere(new THREE.Sphere());
@@ -125,6 +135,15 @@ export function sahnaYasa(canvas) {
       kor.forEach(([o, v]) => { if (o) o.visible = v; }); sahna.background = fon;
       render.setPixelRatio(pr); render.setSize(W / pr, H / pr, false); soya();
       return r;
+    },
+    olchamlar(ch, nomlar) { // ch null bo'lsa yashiradi
+      olchovG.children.forEach((o) => { o.material.map?.dispose(); o.material.dispose(); if (o.isLine) o.geometry.dispose(); }); olchovG.clear(); olchovG.visible = !!ch;
+      if (ch) { const [a, b] = [ch.min, ch.max], g = 5, z = 0.3;
+        [[[a[0], a[1] - g, z], [b[0], a[1] - g, z], '#c2483d'], [[a[0] - g, a[1], z], [a[0] - g, b[1], z], '#2f8a55'], [[b[0] + g, a[1] - g, 0], [b[0] + g, a[1] - g, b[2]], '#2f6fd0']].forEach(([p, q, r], i) => {
+          const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...p), new THREE.Vector3(...q)]), new THREE.LineBasicMaterial({ color: r, depthTest: false, toneMapped: false })); l.renderOrder = 5;
+          olchovG.add(l, yozuv(nomlar[i], r, p.map((v, k) => (v + q[k]) / 2)));
+        }); }
+      chiz();
     },
     ipYoq(i, y) { uni.yoq.value[i] = y ? 1 : 0; soya(); },
     yol(seg) {

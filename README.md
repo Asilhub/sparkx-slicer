@@ -28,7 +28,8 @@ Yangi versiya chiqsa, o'ng panel pastida "yangilash" tugmasi chiqadi. Bir bosish
 
 - STL, 3MF, STEP, OBJ; PLA, PETG, TPU, ABS
 - Tayanch va hoshiyani detalga qarab o'zi tanlaydi
-- 14 xil infill, ichini ochib ko'rish
+- Bo'yashda yuza yozuvi bilan birga olinadi, faqat yozuvni ham bo'yash mumkin; rang necha marta almashishi oldindan ko'rinadi
+- Detal ichini to'ldirishning 14 xil naqshi, ichini ochib ko'rish
 - Ko'p rangli chop (CFS): qismlarga alohida rang, yuzani bo'yash, balandlik bo'yicha rang; 3MF ichidagi ranglar ham o'qiladi
 - Printerni o'zi topadi, holati, qatlami, gradusi, CFS uyalari va kamerasi; pauza, davom, to'xtatish
 - Printerga yuborish yoki darhol chop etish, "Tez chop"

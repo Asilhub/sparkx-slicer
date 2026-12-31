@@ -2,10 +2,10 @@
 // Tugma va panellar Mac'ning o'ziniki (Sources/oyna.swift): holat ularga kor() bilan boradi, buyruqlar buyruq() orqali keladi.
 import * as THREE from 'three';
 import { sahnaYasa } from '/web/sahna.js';
-import { stlOqi, chegara, joyla, normal, tahlil, tekisTomon, stlYoz, qoshnilar, tarqat } from '/web/geom.js';
+import { stlOqi, chegara, joyla, normal, tahlil, tekisTomon, stlYoz, qoshnilar, tarqat, boyashTanla } from '/web/geom.js';
 import { gcodeOqi, TURLAR } from '/web/gcode.js';
 import { uchmfYoz, uchmfOqi, boyoqKod, SURILISH } from '/web/uchmf.js';
-import { PLASTIK, SIFAT, INFILL, SOPLO, STOL, GURUH, BOSHLANGICH, BOLIM, YASHIRIN, bir, yig, tozalashHajmi } from '/web/sozlama.js';
+import { PLASTIK, SIFAT, INFILL, SOPLO, STOL, GURUH, BOSHLANGICH, BOLIM, ODDIY, YASHIRIN, bir, yig, tozalashHajmi } from '/web/sozlama.js';
 
 const STOL_MM = 260, BALAND = 255;
 const canvas = document.getElementById('c');
@@ -28,7 +28,7 @@ let eskiYol = false, avtoT = 0, kesilyapti = null;   // eskiYol: ekranda oldingi
 let bandlik = null, qs = 1, qsMax = 1, kesim = 0, yoqilgan = TURLAR.map(() => true), xatolar = [];
 // Ranglar. uya raqami 0-3; qism.uya null bo'lsa asosiy uya; boyoq: 0 yoki uya + 1
 let qismlar = [], boyoq = new Uint8Array(0), xomBoyoq = new Map(), balandlik = [], qoshni = null;
-let rejim = null, qalam = { uya: 1, usul: 'yuza' };  // rejim: null | 'yotqiz' | 'boya'
+let rejim = null, olchamOchiq = false, taxmin = 0, qalam = { uya: 1, usul: 'yuza' };  // rejim: null | 'yotqiz' | 'boya'
 
 const ODDIY_RANG = ['#cfd2d6', '#c8553d', '#3f7fbf', '#e0b040'];
 const uyaRangi = (i) => (uyalar ? (uyalar[i].tur ? uyalar[i].rang : '#8a8d91') : ODDIY_RANG[i]);
@@ -58,9 +58,9 @@ function holat() {
     tayanchIzoh: xom ? k.izoh.tayanch : '', hoshiyaIzoh: xom ? k.izoh.hoshiya : '', ichiIzoh: natija?.ichiIzoh ?? '', plastikOgoh: k.ogoh, qolda,
     ozgargan: Object.keys(qoldaRoyxat()).length, ogohlar: ogohlar().map(([matn, xato]) => ({ matn, xato: !!xato })), kesaOladi: !!xom && !ogohlar().some((x) => x[1]),
     uya, ranglar: [0, 1, 2, 3].map(uyaRangi), kop,
-    qismlar: qismlar.map((x) => ({ nom: x.nom, uya: x.uya ?? -1 })), balandlik: balandlik.map((b) => ({ z: b.z, uya: b.uya })), boyalgan: boyoq.some((x) => x) || xomBoyoq.size > 0,
+    qismlar: qismlar.map((x) => ({ nom: x.nom, uya: x.uya ?? -1 })), balandlik: balandlik.map((b) => ({ z: b.z, uya: b.uya })), taxmin, boyalgan: boyoq.some((x) => x) || xomBoyoq.size > 0,
     qalamUya: qalam.uya, qalamUsul: qalam.usul,
-    qs, qsMax, qz: g ? g.z[qs - 1] ?? 0 : 0, kesim, turlar: TURLAR.map((t, i) => ({ nom: t[0], rang: t[1], yoq: yoqilgan[i] })),
+    qs, qsMax, qz: g ? g.z[qs - 1] ?? 0 : 0, kesim, turlar: TURLAR.map((t, i) => ({ nom: t[0], rang: t[1], yoq: yoqilgan[i], bor: !!natija?.turBor[i] })),
     natija: natija && { vaqt: natija.vaqtUz, gramm: natija.gramm, izoh: natija.izoh, fayl: natija.fayl, yaroqli: natija.yaroqli, plastik: natija.plastik, uyalar: natija.uyalar, almashish: natija.almashish, chiqindi: natija.chiqindi },
   };
 }
@@ -88,12 +88,36 @@ function tomondan(x, y, z) {
   const d = kam.position.distanceTo(S.boshqar.target);
   kam.position.copy(S.boshqar.target).add(new THREE.Vector3(x, y, z).normalize().multiplyScalar(d)); S.boshqar.update(); S.chiz();
 }
+const mm = (v) => `${+v.toFixed(1)} mm`;
+function olchamChiz() { const y = olchamOchiq && xom && korinish === 'model'; S.olchamlar(y ? ch : null, y ? [`Eni ${mm(ch.olcham[0])}`, `Uzunligi ${mm(ch.olcham[1])}`, `Balandligi ${mm(ch.olcham[2])}`] : null); }
+// Rang necha marta almashishini tayyorlamasdan oldin taxmin qiladi: har qavatda nechta rang borligiga qarab
+function almashishTaxmin(tri) {
+  if (ishlatilgan().size < 2) return 0;
+  const h = +konfig.process.layer_height || 0.2, N = Math.min(3000, Math.ceil(ch.olcham[2] / h)), d = [0, 1, 2, 3].map(() => new Int32Array(N + 1));
+  for (let i = 0; i < tri.length; i++) {
+    const a = nuqta[i * 9 + 2], b = nuqta[i * 9 + 5], c = nuqta[i * 9 + 8], z0 = Math.min(a, b, c), z1 = Math.max(a, b, c);
+    let n0 = Math.floor(z0 / h + 0.5), n1 = Math.floor(z1 / h + 0.5);
+    if (n1 <= n0) { if (normal(nuqta, i * 9)[2] > 0) { n1 = n0; n0 -= +konfig.process.top_shell_layers || 1; } else n1 = n0 + (+konfig.process.bottom_shell_layers || 1); } // yotgan yuza bir necha qavat rangli chiqadi
+    n0 = Math.min(N - 1, Math.max(0, n0)); n1 = Math.min(N, Math.max(n0 + 1, n1));
+    d[tri[i]][n0]++; d[tri[i]][n1]--;
+  }
+  const bor = [0, 0, 0, 0]; let hozir = -1, soni = 0;
+  for (let n = 0; n < N; n++) {
+    let l = []; d.forEach((x, u) => { bor[u] += x[n]; if (bor[u] > 0) l.push(u); });
+    for (const b of balandlik) if ((n + 0.5) * h > b.z) l = [b.uya];
+    if (!l.length) continue;
+    soni += l.length - (l.includes(hozir) || hozir < 0 ? 1 : 0); hozir = l.length === 1 ? l[0] : l.find((u) => u !== hozir);
+  }
+  return soni;
+}
+let triAsl = null, tanlov = null, tanlovlar = new Map();   // tanlov: sichqoncha ostida, bosilsa bo'yaladigan joy
 function rangKor() {
   S.ranglar([0, 1, 2, 3].map(uyaRangi));
   if (!xom) return;
   const tri = new Uint8Array(xom.length / 9);
   for (const x of qismlar) tri.fill(qismUya(x), x.bosh, x.oxir);
   for (let i = 0; i < tri.length; i++) if (boyoq[i]) tri[i] = boyoq[i] - 1;
+  triAsl = tri; tanlov = null; taxmin = konfig ? almashishTaxmin(tri) : 0; olchamChiz();
   S.triRang((i) => tri[i]); S.balandRang(balandlik.map((b) => ({ z: b.z + 0.01, uya: b.uya })));
 }
 function qatlamKor() {
@@ -117,8 +141,9 @@ function korinishQoy(v) {
   const m = korinish === 'model';
   modelM.visible = !!xom && m; S.yolKor(!m); S.arvoh.visible = false;
   if (!m) rejimQoy(null);
+  olchamChiz();
   if (!m && natija) {
-    S.ipRang(korinish === 'ichi');
+    S.ipRang(korinish === 'ichi'); yoqilgan.forEach((y, i) => S.ipYoq(i, korinish !== 'ichi' || y));
     if (eski !== korinish) { kesim = 0; qs = (korinish === 'ichi' && infillQatlami(natija.g)) || natija.g.qatlam.length; }
     qatlamKor();
   } else S.soya();
@@ -164,7 +189,7 @@ function uchmfQoy(m, n) {
   modelQoy(m.p, n, m.qismlar.map((x) => ({ nom: x.nom, bosh: x.bosh, oxir: x.oxir, uya: xarita[x.rang] })), by, xb);
 }
 function modelQoy(p, n, qis, by = new Uint8Array(p.length / 9), xb = new Map()) {
-  xom = p; nom = n; q0 = new THREE.Quaternion(); olchov = [1, 1, 1]; tarix = []; qismlar = qis; boyoq = by; xomBoyoq = xb; balandlik = []; qoshni = null; rejim = null;
+  xom = p; nom = n; q0 = new THREE.Quaternion(); olchov = [1, 1, 1]; tarix = []; qismlar = qis; boyoq = by; xomBoyoq = xb; balandlik = []; qoshni = null; tanlovlar.clear(); rejim = null;
   yangila();
   const t = tekisTomon(nuqta);
   if (t.kerak) { pastga(t.eng.d); xabar('Detalni eng yaxshi yotadigan tomoniga burdim. Asliga qaytarish: ⌘Z'); }
@@ -174,7 +199,7 @@ const matritsa = () => { // avval o'lcham (model o'qlarida), keyin burish
   const e = new THREE.Matrix4().makeRotationFromQuaternion(q0).multiply(new THREE.Matrix4().makeScale(...olchov)).elements;
   return [e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]];
 };
-function yangila() { // model yoki sozlama o'zgardi: eski kesish endi yaroqsiz
+function yangila() { tanlovlar.clear(); // model yoki sozlama o'zgardi: eski kesish endi yaroqsiz
   if (xom) {
     nuqta = joyla(xom, matritsa()); ch = chegara(nuqta); tah = tahlil(nuqta);
     S.model(nuqta); rangKor(); eskiYol = false; korinish = 'model';
@@ -187,15 +212,23 @@ function bur(o, daraja) { eslab(); q0.premultiply(new THREE.Quaternion().setFrom
 function pastga(d) { eslab(); q0.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...d).normalize(), new THREE.Vector3(0, 0, -1))).normalize(); yangila(); }
 function yotqiz() { const t = tekisTomon(nuqta); if (t.eng && t.eng.d[2] > -0.9999) pastga(t.eng.d); else xabar(t.eng ? 'Detal allaqachon yaxshi yotibdi' : 'Tekis tomoni topilmadi, yuzani oʻzingiz tanlang'); }
 
-function rejimQoy(r) { rejim = r; canvas.classList.toggle('tanlash', !!r); S.boshqar.enabled = true; kor(); }
-let bosildi = null;
+function rejimQoy(r) { rejim = r; canvas.classList.toggle('tanlash', !!r); tanlovKor(null); kor(); }
+let bosildi = null, surT = 0;
+function ostida(e) {
+  const nur = new THREE.Raycaster();
+  nur.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), kam);
+  return nur.intersectObject(modelM)[0];
+}
+// Bosishdan oldin nima bo'yalishini ko'rsatadi
+canvas.addEventListener('pointermove', (e) => {
+  if (rejim !== 'boya' || e.buttons || surT || xom.length > 9 * 4e5) return;
+  surT = setTimeout(() => { surT = 0; if (rejim === 'boya') tanlovKor(ostida(e)?.faceIndex ?? null); }, 30);
+});
+canvas.addEventListener('pointerleave', () => tanlovKor(null));
 canvas.addEventListener('pointerdown', (e) => { bosildi = [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', (e) => {
   if (!rejim || !bosildi || Math.hypot(e.clientX - bosildi[0], e.clientY - bosildi[1]) > 4) return;
-  const nur = new THREE.Raycaster();
-  nur.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), kam);
-  const u = nur.intersectObject(modelM)[0];
-  if (!u) return;
+  const u = ostida(e); if (!u) return;
   if (rejim === 'yotqiz') { rejimQoy(null); pastga(normal(nuqta, u.faceIndex * 9).slice(0, 3)); } else boya(u.faceIndex);
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') rejimQoy(null); });
@@ -219,10 +252,23 @@ function olchamQoy(k, v) { // k: 0-2 o'q (mm), 3 foiz
 
 // ---------- Ranglar ----------
 function rangOzgar(f) { eslab(); f(); rangKor(); sozlamaKor(); }
-function boya(tri) {
+function tanla(tri) {
+  const k = `${qalam.usul}${tri}`; if (tanlovlar.has(k)) return tanlovlar.get(k);
   qoshni ??= qoshnilar(xom);
-  const x = qismlar.find((k) => tri >= k.bosh && tri < k.oxir), l = tarqat(nuqta, qoshni, tri, qalam.usul === 'yuza' ? 12 : undefined).filter((i) => i >= x.bosh && i < x.oxir);
-  const v = qismUya(x) === qalam.uya ? 0 : qalam.uya + 1;
+  const x = qismlar.find((y) => tri >= y.bosh && tri < y.oxir), l = boyashTanla(nuqta, qoshni, tri, qalam.usul).filter((i) => i >= x.bosh && i < x.oxir);
+  if (tanlovlar.size > 200) tanlovlar.clear();
+  tanlovlar.set(k, l);
+  return l;
+}
+function tanlovKor(tri) {
+  if (tri !== null && tanlov?.has(tri)) return;
+  if (tri === null && !tanlov) return;
+  const l = tri === null ? [] : tanla(tri); tanlov = l.length ? new Set(l) : null;
+  S.triRang((i) => (tanlov?.has(i) ? qalam.uya + 8 : triAsl[i]));
+}
+function boya(tri) {
+  const l = tanla(tri); if (!l.length) return xabar('Bu yuzada yozuv yoki naqsh topilmadi');
+  const x = qismlar.find((k) => tri >= k.bosh && tri < k.oxir), v = qismUya(x) === qalam.uya ? 0 : qalam.uya + 1;
   rangOzgar(() => { for (const i of l) { boyoq[i] = v; xomBoyoq.delete(i); } });
 }
 // Butunlay bir rangga bo'yalgan alohida bo'lak dvigatelga alohida hajm bo'lib boradi: ichi ham o'sha rangda chiqadi
@@ -270,13 +316,13 @@ function sigmaydi() {
 function ogohlar() {
   const l = xatolar.map((x) => [x, 1]);
   if (!xom) return l;
-  if (sigmaydi()) l.push([`Stolga sigʻmaydi. Eng koʻpi ${STOL_MM} × ${STOL_MM} × ${BALAND} mm, hoshiya bilan birga.`, 1]);
+  if (sigmaydi()) l.push([`Stolga sigʻmaydi. Eng koʻpi ${STOL_MM} × ${STOL_MM} mm, balandligi ${BALAND} mm.`, 1]);
   if (Math.max(...ch.olcham) < 3) l.push(['Detal juda kichik. Oʻlchami dyuym yoki metrda boʻlishi mumkin, tekshiring.', 0]);
   if (tah.tegish < 5) l.push(['Detal stolga deyarli tegmaydi. Yaxshi tomoniga yotqizing.', 0]);
   const u = [...ishlatilgan()].sort(), yot = uyalar ? u.filter((i) => !mos(uyalar[i].tur)) : [];
   if (u.length > 1) {
     if (yot.length) l.push([`${yot.map((i) => 'ABCD'[i]).join(', ')} uyasida ${PLASTIK[s.plastik].nom} yoʻq. Koʻp rangda hamma uyadagi plastik bir turda boʻlishi kerak.`, 1]);
-    if (!sigmaydi() && !minoraJoyi(u.length)) l.push(['Koʻp rang uchun detal yonida soplo tozalash minorasiga joy qolmadi. Detalni kichraytiring yoki buring.', 1]);
+    if (!sigmaydi() && !minoraJoyi(u.length)) l.push(['Koʻp rangda detal yonida boʻsh joy kerak (rang shu yerda tozalanadi). Detalni kichraytiring yoki buring.', 1]);
     if (s.plastik === 'tpu') l.push(['TPU yumshoq, CFS rang almashtirganda tiqilib qolishi mumkin.', 0]);
   } else if (yot.length) l.push([`CFS'ning ${'ABCD'[yot[0]]} uyasida ${PLASTIK[s.plastik].nom} yoʻq, uyani tekshiring.`, 0]);
   return l;
@@ -303,12 +349,17 @@ function uyaTanla() {
 const matnga = (v) => (Array.isArray(v) ? (v.length === 1 ? String(v[0]) : JSON.stringify(v)) : String(v ?? ''));
 const matndan = (m, asl) => { if (!Array.isArray(asl)) return m; if (asl.length === 1) return [m]; const v = JSON.parse(m); if (!Array.isArray(v)) throw new Error(); return v; };
 const qoldaJoy = (tur) => (tur === 'filament' ? s.qolda.filament[s.plastik] : s.qolda[tur]);
-function royxat() {
+function hammaRoyxat() {
   const bor = new Set(), bolimlar = BOLIM.map(([n, t, k]) => [n, t, Object.entries(k)]);
   for (const [, t, k] of bolimlar) k.forEach(([x]) => bor.add(t + x));
   for (const [t, n] of [['process', 'Boshqa: chop etish'], ['filament', 'Boshqa: plastik'], ['printer', 'Boshqa: printer']])
     bolimlar.push([n, t, Object.keys(konfig[t]).filter((k) => !bor.has(t + k) && !YASHIRIN.has(k)).sort().map((k) => [k, k.replaceAll('_', ' ')])]);
   return bolimlar.map(([n, tur, l]) => ({ nom: tur === 'filament' ? `${n} (${PLASTIK[s.plastik].nom})` : n, qatorlar: l.filter(([k]) => k in konfig[tur]).map(([kalit, y]) => ({ tur, kalit, nom: y, qiymat: matnga(konfig[tur][kalit]), asl: matnga(konfig.asl[tur][kalit]), oz: kalit in qoldaJoy(tur) })) }));
+}
+function royxat() {
+  const oddiy = ODDIY.map(([nom, l]) => ({ nom, qatorlar: l.filter(([k, t]) => k in konfig[t]).map(([kalit, tur, n, izoh, x]) => ({ tur, kalit, nom: n, izoh, qiymat: matnga(konfig[tur][kalit]), asl: matnga(konfig.asl[tur][kalit]), oz: kalit in qoldaJoy(tur),
+    xil: x === true ? 'yoq' : typeof x === 'object' ? 'tanlov' : 'son', birlik: typeof x === 'string' ? x : '', tanlov: typeof x === 'object' ? Object.entries(x) : [] })) }));
+  return { oddiy, hammasi: hammaRoyxat() };
 }
 function qiymatQoy({ tur, kalit, qiymat }) { // qiymat null: asliga qaytadi
   const joy = qoldaJoy(tur), asl = konfig.asl[tur][kalit];
@@ -348,7 +399,7 @@ function solishtir(g, k, u, chg) {
   }
   for (const n of ['layer_height', 'wall_loops', 'sparse_infill_pattern', 'enable_support', 'brim_type'])
     if (parseFloat(c[n]) !== parseFloat(k.process[n]) && c[n] !== String(k.process[n])) x.push(`${n}: faylda ${c[n]}, soʻralgani ${k.process[n]}`);
-  if (parseFloat(c.sparse_infill_density) !== parseFloat(k.process.sparse_infill_density)) x.push('Infill foizi mos emas');
+  if (parseFloat(c.sparse_infill_density) !== parseFloat(k.process.sparse_infill_density)) x.push('Ichki toʻldirish foizi mos emas');
   return x;
 }
 const vaqtUz = (v) => v.replace(/(\d+)d/, '$1 kun').replace(/(\d+)h/, '$1 soat').replace(/(\d+)m\b/, '$1 daq').replace(/\s*\d+s$/, '') || v;
@@ -381,8 +432,8 @@ async function kesIsh(keyin, avto) {
   const st = /EXTRUDER_TEMP=(\d+).*BED_TEMP=(\d+)/.exec(g.buyruq.start) || [], almashish = g.buyruq.uyalar.filter((x, i, l) => i && l[i - 1] !== x).length;
   natija = { g, plastik: s.plastik, yaroqli: !xatolar.length, uyalar: u, almashish, vaqtUz: vaqtUz(vaqt), gramm: `${gr < 10 ? gr.toFixed(1) : Math.round(gr)} g`,
     chiqindi: Math.round(g.chiqindi * 2.405 * parseFloat(bir(k.filament.filament_density)) / 1000),
-    izoh: `${g.cfg.filament_type.split(';')[0]}, soplo ${st[1]}°, stol ${st[2]}°, ${g.qatlam.length} qatlam`,
-    ichiIzoh: parseFloat(k.process.sparse_infill_density) === 0 ? 'Toʻldirish 0%: detal ichi boʻsh' : infillQatlami(g) ? '' : 'Bu detalda infill yoʻq: yupqa joylari devor bilan toʻlgan' };
+    turBor: TURLAR.map((_, i) => g.turlar.has(i)), izoh: `Soplo ${st[1]}°, stol ${st[2]}°, ${g.qatlam.length} qavat`,
+    ichiIzoh: parseFloat(k.process.sparse_infill_density) === 0 ? 'Detal ichi boʻsh' : infillQatlami(g) ? '' : 'Detal yupqa, ichi toʻliq plastik' };
   natija.fayl = `${nom.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 60) || 'model'}_${PLASTIK[s.plastik].nom}${kop ? `_${u.length}rang` : ''}_${vaqt.replace(/\s*\d+s$/, '').replace(/\s/g, '') || vaqt.replace(/\s/g, '')}.gcode`;
   S.yol(g.seg); qsMax = g.qatlam.length; qs = avto && qsMax === oldinMax ? Math.min(oldin, qsMax) : qsMax;
   eskiYol = false; if (!avto || qsMax !== oldinMax) korinish = 'model';
@@ -405,7 +456,8 @@ function buyruq(b, v) {
     case 'qiymat': return qiymatQoy(v);
     case 'och': return modellarni(() => api('/api/och', ''));
     case 'mutanosib': mutanosib = v; return kor();
-    case 'qalam': qalam = { ...qalam, ...v }; return kor();
+    case 'qalam': qalam = { ...qalam, ...v }; tanlovKor(null); return kor();
+    case 'olchamOch': olchamOchiq = v; return olchamChiz();
     case 'uyalar': // printerdan: [{tur, rang}] yoki null
       if (JSON.stringify(v) === JSON.stringify(uyalar)) return;
       uyalar = v; uyaTanla(); if (natija) S.ipRang(korinish === 'ichi'); return kor();
@@ -445,9 +497,10 @@ const yukla = async (l) => Object.fromEntries(await Promise.all(l.map(async (k) 
 const [pr, si, pl, sz] = await Promise.all([api('/profil/printer.json'), yukla(Object.keys(SIFAT)), yukla(Object.keys(PLASTIK)), api('/api/sozlama').catch(() => ({}))]);
 prof = { printer: pr, sifat: si, plastik: pl };
 s = { ...s, ...sz, qolda: { process: {}, printer: {}, ...sz.qolda, filament: { ...s.qolda.filament, ...sz.qolda?.filament } } };
+if (s.tayanch === 'oddiy') { s.tayanch = 'daraxt'; if (!('support_type' in s.qolda.process)) s.qolda.process.support_type = 'normal(auto)'; }
 delete s.printer; // printer manzili endi alohida saqlanadi (printer.swift)
 S.fon(qorongi.matches); hajm(); qara(); S.ipRang(false); sozlamaKor();
 window.slicer = { buyruq, royxat: () => JSON.stringify(royxat()), kes, ochYol: (y) => modellarni(() => api(`/api/och?${q({ yol: y })}`, '')),
-  sinov: () => ({ s, konfig, natija, tah, ch, uya, uyalar, qismlar, boyoq, holat, ozgart, api, boya, S, hajmlar, ogohlar, INFILL }) };
+  sinov: () => ({ s, konfig, natija, tah, ch, uya, uyalar, qismlar, boyoq, holat, ozgart, api, boya, S, hajmlar, ogohlar, INFILL, ODDIY, tanla, taxmin }) };
 const juft = (o) => Object.entries(o).map(([k, v]) => [k, v.nom ?? v, v.izoh ?? '']);
 oynaga({ tayyorman: { plastik: juft(PLASTIK), sifat: juft(SIFAT), naqsh: juft(INFILL) } });

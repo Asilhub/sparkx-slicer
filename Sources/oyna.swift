@@ -8,7 +8,7 @@ struct Holat: Codable {
     struct Ogoh: Codable, Hashable { var matn: String, xato: Bool }
     struct Qism: Codable, Hashable { var nom: String, uya: Int }
     struct Pol: Codable, Hashable { var z: Double, uya: Int }
-    struct Tur: Codable, Hashable { var nom: String, rang: String, yoq: Bool }
+    struct Tur: Codable, Hashable { var nom: String, rang: String, yoq: Bool, bor: Bool }
     struct Natija: Codable { var vaqt = "", gramm = "", izoh = "", fayl = "", yaroqli = false, plastik = "", uyalar: [Int] = [], almashish = 0, chiqindi = 0 }
     var bor = false, nom = "", olcham = [0.0, 0, 0], foizOlcham = 100.0, mutanosib = true, orqaga = false
     var korinish = "model", rejim = "", band = "", toxtaydi = false, yangilanmoqda = false
@@ -17,7 +17,7 @@ struct Holat: Codable {
     var tayanchIzoh = "", hoshiyaIzoh = "", ichiIzoh = "", plastikOgoh = "", qolda: [String: String] = [:], ozgargan = 0
     var ogohlar: [Ogoh] = [], kesaOladi = false
     var uya = 0, ranglar = ["#cfd2d6", "#c8553d", "#3f7fbf", "#e0b040"], kop = [0]
-    var qismlar: [Qism] = [], balandlik: [Pol] = [], boyalgan = false, qalamUya = 1, qalamUsul = "yuza"
+    var qismlar: [Qism] = [], balandlik: [Pol] = [], boyalgan = false, taxmin = 0, qalamUya = 1, qalamUsul = "yuza"
     var qs = 1.0, qsMax = 1.0, qz = 0.0, kesim = 0.0, turlar: [Tur] = []
     var natija: Natija?
 }
@@ -149,7 +149,7 @@ struct Royxat: Codable { var plastik: [[String]] = [], sifat: [[String]] = [], n
         web.callAsyncJavaScript((try? String(contentsOfFile: js, encoding: .utf8)) ?? "return 'skript yoʻq'", arguments: [:], in: nil, in: .page) { r in
             switch r { case .success(let v): print("NATIJA:", v); case .failure(let e): print("XATO:", (e as NSError).userInfo["WKJavaScriptExceptionMessage"] ?? e) }
             for x in (ProcessInfo.processInfo.environment["SLICER_OYNA"] ?? "").split(separator: ",") {
-                switch x { case "printer": self.printerOyna = true; case "sozlama": self.varaq = .sozlama; case "chop": self.varaq = .chop; default: break }
+                switch x { case "printer": self.printerOyna = true; case "sozlama": self.varaq = .sozlama; case "olcham": self.b("olchamOch", true); case "chop": self.varaq = .chop; default: break }
             }
             Task {
                 for x in (ProcessInfo.processInfo.environment["SLICER_ISH"] ?? "").split(separator: ",") {
@@ -236,12 +236,12 @@ struct Asosiy: View {
                 Button("Yaxshi tomoniga yotqizish", systemImage: "square.3.layers.3d.down.right") { m.b("yotqiz") }
                 Button("Yuzani tanlab yotqizish", systemImage: "hand.point.up.left") { m.b("yuza") }
                 Divider()
-                Button("X boʻyicha 90° burish") { m.b("x") }
-                Button("Y boʻyicha 90° burish") { m.b("y") }
-                Button("Z boʻyicha 45° burish") { m.b("z") }
+                Button("Oldinga agʻdarish") { m.b("x") }
+                Button("Oʻngga agʻdarish") { m.b("y") }
+                Button("Joyida burish (45°)") { m.b("z") }
             } label: { Label("Joylash", systemImage: "rotate.3d") }.help("Burish va yotqizish").disabled(!h.bor || !h.band.isEmpty)
             Toggle(isOn: Binding(get: { h.rejim == "boya" }, set: { _ in m.b("boya") })) { Label("Boʻyash", systemImage: "paintbrush") }
-                .help("Yuzalarni rangga boʻyash (⌘B)").disabled(!h.bor || !h.band.isEmpty)
+                .help("Rang berish (⌘B)").disabled(!h.bor || !h.band.isEmpty)
             Button { m.printerOyna.toggle() } label: {
                 Label { Text(p.band ? "\(Int(p.foiz * 100))%" : "Printer") } icon: {
                     Image(systemName: p.holat == "paused" ? "pause.circle.fill" : "printer").foregroundStyle(p.aloqa == .uzildi || p.holat == "error" ? .red : p.holat == "paused" ? .orange : .primary)
@@ -310,15 +310,18 @@ struct UyaTanlov: View {
 
 struct Boyoq: View {
     @ObservedObject var m: Model
+    private let usullar = [("yuza", "Yuza", "Bosilgan yuza yozuvi bilan birga boʻyaladi"), ("yozuv", "Faqat yozuv", "Yuzadagi hamma yozuv va naqsh boʻyaladi"), ("butun", "Butun detal", "Bosilgan detal toʻliq boʻyaladi")]
     var body: some View {
-        HStack(spacing: 12) {
-            UyaTanlov(ranglar: m.h.ranglar, tanlangan: m.h.qalamUya) { m.b("qalam", ["uya": $0]) }
-            Divider().frame(height: 20)
-            Picker("", selection: Binding(get: { m.h.qalamUsul }, set: { m.b("qalam", ["usul": $0]) })) { Text("Bitta yuza").tag("yuza"); Text("Butun boʻlak").tag("bolak") }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-            Text("Detalni bosing").foregroundStyle(.secondary)
-            Button("Tayyor") { m.b("boya") }.keyboardShortcut(.cancelAction)
-        }.padding(.horizontal, 14).padding(.vertical, 8).background(.regularMaterial, in: .rect(cornerRadius: 14)).shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                UyaTanlov(ranglar: m.h.ranglar, tanlangan: m.h.qalamUya) { m.b("qalam", ["uya": $0]) }
+                Picker("", selection: Binding(get: { m.h.qalamUsul }, set: { m.b("qalam", ["usul": $0]) })) { ForEach(usullar, id: \.0) { Text($0.1).tag($0.0) } }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Button("Orqaga", systemImage: "arrow.uturn.backward") { m.b("orqaga"); }.labelStyle(.iconOnly).disabled(!m.h.orqaga).help("Oxirgisini bekor qilish (⌘Z)")
+                Button("Tayyor") { m.b("boya") }.keyboardShortcut(.cancelAction)
+            }
+            Text(usullar.first { $0.0 == m.h.qalamUsul }?.2 ?? "").font(.callout).foregroundStyle(.secondary)
+        }.padding(.horizontal, 14).padding(.vertical, 10).background(.regularMaterial, in: .rect(cornerRadius: 14)).shadow(color: .black.opacity(0.15), radius: 8, y: 2)
     }
 }
 
@@ -342,20 +345,20 @@ struct Qatlamlar: View {
     @ObservedObject var m: Model
     var body: some View {
         HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 5) {
-                ForEach(Array(m.h.turlar.enumerated()), id: \.offset) { i, t in
-                    if t.nom != "Tozalash minorasi" || m.h.kop.count > 1 {
-                        Toggle(isOn: Binding(get: { t.yoq }, set: { m.b("tur", ["n": i, "yoq": $0]) })) {
-                            HStack(spacing: 6) { if m.h.korinish == "ichi" { RoundedRectangle(cornerRadius: 3).fill(Color(hex: t.rang)).frame(width: 11, height: 11) }; Text(t.nom) }
-                        }.toggleStyle(.checkbox)
+            if m.h.korinish == "ichi" {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(Array(m.h.turlar.enumerated()), id: \.offset) { i, t in
+                        if t.bor {
+                            Toggle(isOn: Binding(get: { t.yoq }, set: { m.b("tur", ["n": i, "yoq": $0]) })) {
+                                HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(Color(hex: t.rang)).frame(width: 11, height: 11); Text(t.nom) }
+                            }.toggleStyle(.checkbox)
+                        }
                     }
-                }
-                if m.h.korinish == "ichi" {
                     Divider()
-                    VStack(alignment: .leading, spacing: 2) { Text("Ichini ochib koʻrish"); Slider(value: m.bog(\.kesim, "kesim"), in: 0...95) }
+                    Text("Ichini ochib koʻrish"); Slider(value: m.bog(\.kesim, "kesim"), in: 0...95)
                     if !m.h.ichiIzoh.isEmpty { Text(m.h.ichiIzoh).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-                }
-            }.font(.callout).controlSize(.small).frame(width: 190, alignment: .leading).padding(12).background(.regularMaterial, in: .rect(cornerRadius: 12))
+                }.font(.callout).controlSize(.small).frame(width: 190, alignment: .leading).padding(12).background(.regularMaterial, in: .rect(cornerRadius: 12))
+            }
             Spacer()
             VStack(spacing: 6) {
                 Text("\(Int(m.h.qs))").font(.callout.monospacedDigit().weight(.semibold))
@@ -387,10 +390,22 @@ struct SonMaydon: View {
     }
 }
 
+/// Kichik "?" tugmasi: bosilsa, sozlama nima qilishini oddiy gap bilan aytadi
+struct Savol: View {
+    let matn: String; init(_ m: String) { matn = m }
+    @State private var ochiq = false
+    var body: some View {
+        Button("Bu nima?", systemImage: "questionmark.circle") { ochiq = true }.labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+            .popover(isPresented: $ochiq) { Text(matn).padding(12).frame(width: 240, alignment: .leading).fixedSize(horizontal: false, vertical: true) }
+    }
+}
+
 struct Panel: View {
     @ObservedObject var m: Model
     @ObservedObject var p: Printer
     @State private var naqshOchiq = false
+    @State private var olchamOchiq = (ProcessInfo.processInfo.environment["SLICER_OYNA"] ?? "").contains("olcham")
+    @State private var qoshimcha = (ProcessInfo.processInfo.environment["SLICER_OYNA"] ?? "").contains("qoshimcha")
     var h: Holat { m.h }
 
     var body: some View {
@@ -398,50 +413,61 @@ struct Panel: View {
             Section("Plastik") {
                 Picker("Turi", selection: m.bog(\.plastik, "plastik")) { ForEach(m.royxat.plastik, id: \.self) { Text($0[1]).tag($0[0]) } }.pickerStyle(.segmented).labelsHidden()
                 UyaTanlov(ranglar: h.ranglar, tanlangan: h.uya, turlar: p.uyalar ?? Array(repeating: Uya(tur: "–"), count: 4)) { m.b("uya", $0) }
-                gradus("Soplo", h.soplo, h.soploOz, "soplo")
-                gradus("Stol", h.stol, h.stolOz, "stol")
                 izoh(h.plastikOgoh)
             }
             if h.bor { ranglar }
-            Section("Chop") {
-                Picker("Sifat", selection: m.bog(\.sifat, "sifat")) { ForEach(m.royxat.sifat, id: \.self) { Text("\($0[1]), \($0[2])").tag($0[0]) } }
-                LabeledContent("Infill") {
-                    Button { naqshOchiq = true } label: { HStack(spacing: 6) { Naqsh(h.naqsh).frame(width: 18, height: 18); Text(m.royxat.naqsh.first { $0[0] == h.naqsh }?[1] ?? h.naqsh).lineLimit(1) } }
-                        .popover(isPresented: $naqshOchiq, arrowEdge: .leading) { naqshlar }
-                }
-                surgich("Zichligi", m.bog(\.foiz, "foiz"), 0...100, 5)
-                Picker("Tayanch", selection: m.bog(\.tayanch, "tayanch")) { Text("Avto").tag("avto"); Text("Yoʻq").tag("yoq"); Text("Daraxt").tag("daraxt"); Text("Oddiy").tag("oddiy") }
-                izoh(h.qolda["tayanch"] ?? h.tayanchIzoh)
-                Picker("Hoshiya", selection: m.bog(\.hoshiya, "hoshiya")) { Text("Avto").tag("avto"); Text("Yoʻq").tag("yoq"); Text("Bor").tag("bor") }
-                izoh(h.qolda["hoshiya"] ?? h.hoshiyaIzoh)
-                surgich("Tezlik", m.bog(\.tezlik, "tezlik"), 50...150, 10)
-                izoh(h.qolda["tezlik"] ?? "")
-                Button(h.ozgargan > 0 ? "Hamma sozlamalar… (\(h.ozgargan) ta oʻzgargan)" : "Hamma sozlamalar…") { m.varaq = .sozlama }.buttonStyle(.link)
+            Section("Chop etish") {
+                Picker("Sifati", selection: m.bog(\.sifat, "sifat")) { ForEach(m.royxat.sifat, id: \.self) { Text($0[1]).tag($0[0]) } }
+                izoh(m.royxat.sifat.first { $0[0] == h.sifat }?[2] ?? "")
+                surgich("Ichi toʻlaligi", m.bog(\.foiz, "foiz"), 0...100, 5, "Detal ichining necha foizi plastik. 15% koʻp narsaga yetadi, yuk koʻtaradigan detalga 40% qoʻying.")
+                Picker(selection: m.bog(\.tayanch, "tayanch")) { Text("Avto").tag("avto"); Text("Yoʻq").tag("yoq"); Text("Bor").tag("daraxt") } label: { nomli("Tayanch", "Support. Detalning havoda turgan joyi ostiga qoʻyiladi, chop tugagach sindirib olinadi.") }
+                if h.bor { izoh(h.tayanchIzoh) }
             }
             if h.bor { olcham }
+            Section {
+                yigma("Qoʻshimcha", $qoshimcha)
+                if qoshimcha {
+                    LabeledContent("Ichining naqshi") {
+                        Button { naqshOchiq = true } label: { HStack(spacing: 6) { Naqsh(h.naqsh).frame(width: 18, height: 18); Text(m.royxat.naqsh.first { $0[0] == h.naqsh }?[1] ?? h.naqsh).lineLimit(1) } }
+                            .popover(isPresented: $naqshOchiq, arrowEdge: .leading) { naqshlar }
+                    }
+                    Picker(selection: m.bog(\.hoshiya, "hoshiya")) { Text("Avto").tag("avto"); Text("Yoʻq").tag("yoq"); Text("Bor").tag("bor") } label: { nomli("Yopishtiruvchi chet", "Detal atrofiga chiziladigan yupqa hoshiya. Burchaklari stoldan koʻtarilib ketmaydi. Chop tugagach pichoq bilan kesib olinadi.") }
+                    surgich("Tezligi", m.bog(\.tezlik, "tezlik"), 50...150, 10, "100% oddiy tezlik. Sekinroq boʻlsa chiroyliroq chiqadi.")
+                    gradus("Soplo harorati", h.soplo, h.soploOz, "soplo")
+                    gradus("Stol harorati", h.stol, h.stolOz, "stol")
+                    Button(h.ozgargan > 0 ? "Boshqa sozlamalar… (\(h.ozgargan) ta oʻzgargan)" : "Boshqa sozlamalar…") { m.varaq = .sozlama }.buttonStyle(.link)
+                }
+            }
         }
         .formStyle(.grouped).disabled(!h.band.isEmpty)
+        .onChange(of: olchamOchiq, initial: true) { if m.tayyor { m.b("olchamOch", olchamOchiq) } }
         .safeAreaInset(edge: .bottom, spacing: 0) { Pastki(m: m, p: p) }
     }
 
     @ViewBuilder func izoh(_ s: String) -> some View { if !s.isEmpty { Text(s).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) } }
+    func yigma(_ nom: String, _ ochiq: Binding<Bool>) -> some View {
+        Button { withAnimation { ochiq.wrappedValue.toggle() } } label: {
+            HStack { Text(nom).fontWeight(.medium); Spacer(); Image(systemName: "chevron.right").rotationEffect(.degrees(ochiq.wrappedValue ? 90 : 0)).foregroundStyle(.secondary) }.contentShape(.rect)
+        }.buttonStyle(.plain)
+    }
+    func nomli(_ nom: String, _ savol: String) -> some View { HStack(spacing: 4) { Text(nom); Savol(savol) } }
     func gradus(_ nom: String, _ v: Double, _ oz: Bool, _ buyruq: String) -> some View {
         LabeledContent(nom) {
             HStack(spacing: 6) {
-                if oz { Button("Asliga qaytarish", systemImage: "arrow.uturn.backward") { m.b(buyruq) }.labelStyle(.iconOnly).buttonStyle(.borderless).help("Asl gradusga qaytarish") }
-                SonMaydon(nom: nom, qiymat: v, birlik: "°C") { m.b(buyruq, $0) }.frame(width: 84)
+                if oz { Button("Asliga qaytarish", systemImage: "arrow.uturn.backward") { m.b(buyruq) }.labelStyle(.iconOnly).buttonStyle(.borderless).help("Asliga qaytarish") }
+                SonMaydon(nom: nom, qiymat: v, birlik: "°") { m.b(buyruq, $0) }.frame(width: 66)
                 Stepper(nom, value: Binding(get: { v }, set: { m.b(buyruq, $0) }), step: 5).labelsHidden()
             }
         }
     }
-    func surgich(_ nom: String, _ v: Binding<Double>, _ ch: ClosedRange<Double>, _ qadam: Double) -> some View {
-        LabeledContent(nom) {
+    func surgich(_ nom: String, _ v: Binding<Double>, _ ch: ClosedRange<Double>, _ qadam: Double, _ savol: String) -> some View {
+        LabeledContent {
             HStack { Slider(value: Binding(get: { v.wrappedValue }, set: { let x = ($0 / qadam).rounded() * qadam; if x != v.wrappedValue { v.wrappedValue = x } }), in: ch); Text("\(Int(v.wrappedValue))%").monospacedDigit().frame(width: 42, alignment: .trailing) }
-        }
+        } label: { nomli(nom, savol) }
     }
 
     var ranglar: some View {
-        Section("Koʻp rang") {
+        Section("Ranglar") {
             if h.qismlar.count > 1 {
                 ForEach(Array(h.qismlar.enumerated()), id: \.offset) { i, q in
                     LabeledContent { UyaTanlov(ranglar: h.ranglar, tanlangan: q.uya < 0 ? h.uya : q.uya) { m.b("qismUya", ["qism": i, "uya": $0]) } } label: { Text("\(i + 1). \(q.nom)").lineLimit(1).truncationMode(.middle).help(q.nom) }
@@ -458,27 +484,34 @@ struct Panel: View {
                 }
             }
             HStack {
-                Button("Yuzani boʻyash", systemImage: "paintbrush") { m.b("boya") }
-                Button("Balandlikdan", systemImage: "square.3.layers.3d.top.filled") {
+                Button("Boʻyash", systemImage: "paintbrush") { m.b("boya") }
+                Button("Yuqorisi boshqa rang", systemImage: "square.3.layers.3d.top.filled") {
                     let past = h.balandlik.last?.z ?? 0
                     pol { $0.append(.init(z: ((past + h.olcham[2]) / 2 * 5).rounded() / 5, uya: (($0.last?.uya ?? h.uya) + 1) % 4)) }
                 }.disabled(h.balandlik.count >= 8).help("Tanlangan balandlikdan yuqorisi boshqa rangda chiqadi")
             }.controlSize(.small)
-            if h.boyalgan || !h.balandlik.isEmpty || h.qismlar.contains(where: { $0.uya >= 0 }) { Button("Bir rangga qaytarish") { m.b("rangTozala") }.buttonStyle(.link) }
+            if h.taxmin > 0, h.natija == nil {
+                izoh("Rang taxminan \(h.taxmin) marta almashadi." + (h.taxmin > 15 ? " Har almashish vaqt va plastik oladi. Rangli yuza tepaga qarab yotsa, ancha kamayadi." : ""))
+            }
+            if h.boyalgan || !h.balandlik.isEmpty || h.qismlar.contains(where: { $0.uya >= 0 }) { Button("Hammasi bir rangda") { m.b("rangTozala") }.buttonStyle(.link) }
         }
     }
     func pol(_ f: (inout [Holat.Pol]) -> Void) { var l = h.balandlik; f(&l); m.b("balandlik", l.map { ["z": $0.z, "uya": $0.uya] as [String: Any] }) }
 
     var olcham: some View {
-        Section("Oʻlcham") {
-            HStack {
-                ForEach(0..<3, id: \.self) { i in
-                    HStack(spacing: 3) { Text(["X", "Y", "Z"][i]).foregroundStyle(.secondary); SonMaydon(nom: ["X", "Y", "Z"][i], qiymat: (h.olcham[i] * 100).rounded() / 100) { m.b("olcham", ["oq": i, "qiymat": $0] as [String: Any]) } }
-                }
+        Section {
+            yigma("Oʻlchami", $olchamOchiq)
+                if olchamOchiq {
+                if h.foizOlcham > 0 { LabeledContent("Kattaligi") { SonMaydon(nom: "Kattaligi", qiymat: (h.foizOlcham * 10).rounded() / 10, birlik: "%") { m.b("olcham", ["oq": 3, "qiymat": $0] as [String: Any]) }.frame(width: 96) } }
+                oq(0, "Eni", "#c2483d"); oq(1, "Uzunligi", "#2f8a55"); oq(2, "Balandligi", "#2f6fd0")
+                Toggle("Faqat bitta tomonini oʻzgartirish", isOn: Binding(get: { !h.mutanosib }, set: { m.b("mutanosib", !$0) }))
+                izoh(h.mutanosib ? "Bittasini oʻzgartirsangiz, detal butunlay kattalashadi yoki kichrayadi." : "Detal shakli choʻziladi yoki qisiladi.")
             }
-            LabeledContent("Foizda") { SonMaydon(nom: "Foiz", qiymat: (h.foizOlcham * 10).rounded() / 10, birlik: "%") { m.b("olcham", ["oq": 3, "qiymat": $0] as [String: Any]) }.frame(width: 84) }
-            Toggle("Nisbatini saqlash", isOn: m.bog(\.mutanosib, "mutanosib"))
         }
+    }
+    func oq(_ i: Int, _ nom: String, _ rang: String) -> some View {
+        LabeledContent { SonMaydon(nom: nom, qiymat: (h.olcham[i] * 100).rounded() / 100, birlik: "mm") { m.b("olcham", ["oq": i, "qiymat": $0] as [String: Any]) }.frame(width: 96) }
+            label: { HStack(spacing: 6) { Circle().fill(Color(hex: rang)).frame(width: 9, height: 9); Text(nom) } }
     }
     var naqshlar: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(104)), count: 4), spacing: 8) {
@@ -513,9 +546,8 @@ struct Pastki: View {
             if !h.band.isEmpty || !m.ish.isEmpty {
                 HStack { ProgressView().controlSize(.small); Text(m.ish.isEmpty ? h.band : m.ish).lineLimit(2); Spacer(); if h.toxtaydi { Button("Toʻxtatish") { Jarayon.shared.toxtat() } } }.frame(minHeight: 30)
             } else if let n = h.natija {
-                HStack(alignment: .firstTextBaseline) { Text(n.vaqt).font(.title2.weight(.semibold)); Spacer(); Text(n.gramm).font(.title3).foregroundStyle(.secondary) }
-                Text(n.izoh).font(.callout).foregroundStyle(.secondary)
-                if n.uyalar.count > 1 { Text("Rang \(n.almashish) marta almashadi, \(n.chiqindi < 1 ? "1 g dan kam" : "\(n.chiqindi) g") plastik tozalashga ketadi").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                HStack(alignment: .firstTextBaseline) { Text(n.vaqt).font(.title2.weight(.semibold)); Spacer(); Text(n.gramm).font(.title3).foregroundStyle(.secondary) }.help(n.izoh)
+                if n.uyalar.count > 1 { Text("Rang \(n.almashish) marta almashadi, \(n.chiqindi < 1 ? "1 g dan kam" : "\(n.chiqindi) g") plastik isrof boʻladi").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 HStack {
                     Button { m.saqla() } label: { Text("Saqlash…").frame(maxWidth: .infinity) }
                     Button { m.varaq = .chop } label: { Text("Chop etish…").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).disabled(!n.yaroqli)
@@ -528,35 +560,64 @@ struct Pastki: View {
     }
 }
 
-// MARK: Hamma sozlamalar
+// MARK: Boshqa sozlamalar
 
 struct Hammasi: View {
-    struct Qator: Codable, Hashable { var tur: String, kalit: String, nom: String, qiymat: String, asl: String, oz: Bool }
+    struct Qator: Codable, Hashable { var tur: String, kalit: String, nom: String, qiymat: String, asl: String, oz: Bool, izoh: String?, xil: String?, birlik: String?, tanlov: [[String]]? }
     struct Bolim: Codable, Hashable { var nom: String, qatorlar: [Qator] }
+    struct Royxat: Codable { var oddiy: [Bolim] = [], hammasi: [Bolim] = [] }
     @ObservedObject var m: Model
-    @State private var l: [Bolim] = []
+    @State private var l = Royxat()
     @State private var qidiruv = ""
-    @State private var faqatOz = false
+    @State private var usta = false
     private var korinadi: [Bolim] {
-        l.map { x in Bolim(nom: x.nom, qatorlar: x.qatorlar.filter { (!faqatOz || $0.oz) && (qidiruv.isEmpty || $0.nom.localizedCaseInsensitiveContains(qidiruv) || $0.kalit.localizedCaseInsensitiveContains(qidiruv)) }) }.filter { !$0.qatorlar.isEmpty }
+        l.hammasi.map { x in Bolim(nom: x.nom, qatorlar: x.qatorlar.filter { qidiruv.isEmpty || $0.nom.localizedCaseInsensitiveContains(qidiruv) || $0.kalit.localizedCaseInsensitiveContains(qidiruv) }) }.filter { !$0.qatorlar.isEmpty }
     }
     var body: some View {
         VStack(spacing: 0) {
-            HStack { Text("Hamma sozlamalar").font(.headline); Spacer(); Toggle("Faqat oʻzgarganlar", isOn: $faqatOz).toggleStyle(.checkbox); TextField("Qidirish", text: $qidiruv).textFieldStyle(.roundedBorder).frame(width: 190) }.padding(14)
+            if usta {
+                HStack { Text("Hamma sozlamalar").font(.headline); Spacer(); TextField("Qidirish", text: $qidiruv).textFieldStyle(.roundedBorder).frame(width: 190) }.padding(14)
+                Divider()
+                List {
+                    ForEach(korinadi, id: \.nom) { b in Section(b.nom) { ForEach(b.qatorlar, id: \.kalit) { q in SozlamaQator(q: q) { qoy(q, $0) } } } }
+                }.overlay { if korinadi.isEmpty, !l.hammasi.isEmpty { ContentUnavailableView("Hech narsa topilmadi", systemImage: "magnifyingglass") } }
+            } else {
+                Form { ForEach(l.oddiy, id: \.nom) { b in Section(b.nom) { ForEach(b.qatorlar, id: \.kalit) { q in OddiyQator(q: q) { qoy(q, $0) } } } } }.formStyle(.grouped)
+            }
             Divider()
-            List {
-                ForEach(korinadi, id: \.nom) { b in
-                    Section(b.nom) { ForEach(b.qatorlar, id: \.kalit) { q in SozlamaQator(q: q) { v in m.b("qiymat", ["tur": q.tur, "kalit": q.kalit, "qiymat": v as Any? ?? NSNull()] as [String: Any]); oqi() } } }
-                }
-            }.overlay { if korinadi.isEmpty, !l.isEmpty { ContentUnavailableView("Hech narsa topilmadi", systemImage: "magnifyingglass") } }
-            Divider()
-            HStack { Spacer(); Button("Tayyor") { m.varaq = nil }.keyboardShortcut(.defaultAction) }.padding(12)
-        }.frame(width: 640, height: 560).onAppear(perform: oqi)
+            HStack {
+                Button(usta ? "Oddiy koʻrinish" : "Mutaxassislar uchun hammasi") { usta.toggle() }.buttonStyle(.link)
+                Spacer()
+                let oz = l.hammasi.flatMap(\.qatorlar).filter(\.oz)
+                if !oz.isEmpty { Button("Hammasini asliga qaytarish") { oz.forEach { m.b("qiymat", ["tur": $0.tur, "kalit": $0.kalit, "qiymat": NSNull()] as [String: Any]) }; oqi() } }
+                Button("Tayyor") { m.varaq = nil }.keyboardShortcut(.defaultAction)
+            }.padding(12)
+        }.frame(width: usta ? 640 : 500, height: 560).onAppear(perform: oqi)
     }
+    private func qoy(_ q: Qator, _ v: String?) { m.b("qiymat", ["tur": q.tur, "kalit": q.kalit, "qiymat": v as Any? ?? NSNull()] as [String: Any]); oqi() }
     private func oqi() {
         m.web.callAsyncJavaScript("return window.slicer.royxat()", arguments: [:], in: nil, in: .page) { r in
-            if case .success(let v) = r, let s = v as? String, let x = try? JSONDecoder().decode([Bolim].self, from: Data(s.utf8)) { l = x }
+            if case .success(let v) = r, let s = v as? String, let x = try? JSONDecoder().decode(Royxat.self, from: Data(s.utf8)) { l = x }
         }
+    }
+}
+/// Asosiy sozlama: nomi, bir qator izohi va turiga mos boshqaruv
+struct OddiyQator: View {
+    let q: Hammasi.Qator, yubor: (String?) -> Void
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                if q.oz { Button("Asliga qaytarish", systemImage: "arrow.uturn.backward") { yubor(nil) }.labelStyle(.iconOnly).buttonStyle(.borderless).help("Asliga qaytarish") }
+                switch q.xil {
+                case "yoq": Toggle(q.nom, isOn: Binding(get: { q.qiymat == "1" }, set: { yubor($0 ? "1" : "0") })).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                case "tanlov": Picker(q.nom, selection: Binding(get: { q.qiymat }, set: { yubor($0) })) {
+                    ForEach(q.tanlov ?? [], id: \.self) { Text($0[1]).tag($0[0]) }
+                    if !(q.tanlov ?? []).contains(where: { $0[0] == q.qiymat }) { Text(q.qiymat).tag(q.qiymat) }
+                }.labelsHidden().fixedSize()
+                default: SonMaydon(nom: q.nom, qiymat: Double(q.qiymat) ?? 0, birlik: q.birlik ?? "") { yubor("\(($0 * 1000).rounded() / 1000)".replacingOccurrences(of: #"\.0$"#, with: "", options: .regularExpression)) }.frame(width: 100)
+                }
+            }
+        } label: { Text(q.nom); if let i = q.izoh, !i.isEmpty { Text(i) } }
     }
 }
 struct SozlamaQator: View {
@@ -647,7 +708,7 @@ struct PrinterOyna: View {
             if p.band {
                 ProgressView(value: min(1, max(0, p.foiz))).tint(p.holat == "paused" ? .orange : .accentColor)
                 Text(p.fayl).font(.callout).lineLimit(1).truncationMode(.middle).help(p.fayl)
-                Text([p.qatlamlar > 0 ? "\(p.qatlam)/\(p.qatlamlar) qatlam" : nil, p.qolgan.map { "yana \(vaqt($0))" }].compactMap { $0 }.joined(separator: ", ")).font(.callout).foregroundStyle(.secondary)
+                Text([p.qatlamlar > 0 ? "\(p.qatlam)/\(p.qatlamlar) qavat" : nil, p.qolgan.map { "yana \(vaqt($0))" }].compactMap { $0 }.joined(separator: ", ")).font(.callout).foregroundStyle(.secondary)
             }
         }
         if p.band {

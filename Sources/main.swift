@@ -274,14 +274,14 @@ final class Web: WKWebView {
             let i = NSMenuItem(title: nom, action: a, keyEquivalent: t); i.keyEquivalentModifierMask = mod; return i
         }
         let haqida = NSMenuItem(title: "Slicer haqida", action: #selector(haqidaOyna), keyEquivalent: ""); haqida.target = self
-        bolim("Slicer", [haqida, js("Yangilanishni tekshirish…", "yangilash"), .separator(), js("Hamma sozlamalar…", "sozlamalar", ","), js("Printer…", "printer"), .separator(),
+        bolim("Slicer", [haqida, js("Yangilanishni tekshirish…", "yangilash"), .separator(), js("Boshqa sozlamalar…", "sozlamalar", ","), js("Printer…", "printer"), .separator(),
             tizim("Slicer'ni yashirish", #selector(NSApplication.hide(_:)), "h"), tizim("Boshqalarni yashirish", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(),
             tizim("Slicer'dan chiqish", #selector(NSApplication.terminate(_:)), "q")])
         let ox = NSMenuItem(title: "Oxirgi fayllar", action: nil, keyEquivalent: ""); ox.submenu = oxirgi; oxirgi.delegate = self
         bolim("Fayl", [js("Ochish…", "och", "o"), ox, .separator(), js("Tayyorlash", "kes", "r"), js("Gcode'ni saqlash…", "saqla", "s"), js("Printerga yuborish…", "chop", "p"), .separator(), tizim("Yopish", #selector(NSWindow.performClose(_:)), "w")])
         bolim("Tahrir", [js("Orqaga", "orqaga", "z"), .separator(), tizim("Kesib olish", #selector(NSText.cut(_:)), "x"), tizim("Nusxa olish", #selector(NSText.copy(_:)), "c"),
             tizim("Qo'yish", #selector(NSText.paste(_:)), "v"), tizim("Hammasini belgilash", #selector(NSText.selectAll(_:)), "a")])
-        bolim("Detal", [js("Yaxshi tomoniga yotqizish", "yotqiz", "l"), js("Yuza tanlab yotqizish", "yuza", "f"), js("Rangga boʻyash", "boya", "b"), .separator(), js("X bo'yicha burish", "x", "1", [.command, .option]), js("Y bo'yicha burish", "y", "2", [.command, .option]), js("Z bo'yicha burish", "z", "3", [.command, .option])])
+        bolim("Detal", [js("Yaxshi tomoniga yotqizish", "yotqiz", "l"), js("Yuza tanlab yotqizish", "yuza", "f"), js("Boʻyash", "boya", "b"), .separator(), js("Oldinga agʻdarish", "x", "1", [.command, .option]), js("Oʻngga agʻdarish", "y", "2", [.command, .option]), js("Joyida burish", "z", "3", [.command, .option])])
         bolim("Ko'rinish", [js("Model", "model", "1"), js("Tayyor detal", "tayyor", "2"), js("Ichi", "ichi", "3"), .separator(), js("Detalga yaqinlashish", "qara", "0"), js("Tepadan", "tepa"), js("Olddan", "old"), js("Yondan", "yon"), .separator(),
             tizim("To'liq ekran", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])])
         NSApp.windowsMenu = bolim("Oyna", [tizim("Kichraytirish", #selector(NSWindow.performMiniaturize(_:)), "m"), tizim("Kattalashtirish", #selector(NSWindow.performZoom(_:)))])
