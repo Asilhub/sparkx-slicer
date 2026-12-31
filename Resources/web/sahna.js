@@ -1,0 +1,144 @@
+// 3D sahna: studiya yorug'ligi, stol, plastik model va qatlamlar.
+import * as THREE from 'three';
+import { OrbitControls } from '/web/vendor/three/OrbitControls.js';
+import { TURLAR } from '/web/gcode.js';
+
+const MM = 260;
+export function sahnaYasa(canvas) {
+  const render = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  render.setPixelRatio(Math.min(devicePixelRatio, 2));
+  render.shadowMap.enabled = true; render.shadowMap.type = THREE.PCFSoftShadowMap; render.shadowMap.autoUpdate = false;
+  render.localClippingEnabled = true;
+  render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.15;
+  const sahna = new THREE.Scene();
+  const kam = new THREE.PerspectiveCamera(30, 1, 5, 4000); kam.up.set(0, 0, 1);
+  const boshqar = new OrbitControls(kam, canvas); boshqar.maxDistance = 1800;
+
+  // Aks etadigan muhit: qorong'i xona va uchta yumshoq chiroq
+  const xona = new THREE.Scene(); xona.background = new THREE.Color(0x5a5d61);
+  const lampa = (x, y, z, w, h, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); xona.add(m); };
+  lampa(0, 0, 10, 9, 9, 3.2); lampa(-10, -5, 5, 5, 8, 4); lampa(9, 6, 4, 4, 7, 1.6);
+  const pol = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: 0x1d1e20 })); pol.position.z = -6; xona.add(pol);
+  const pm = new THREE.PMREMGenerator(render); sahna.environment = pm.fromScene(xona, 0.03).texture; pm.dispose();
+
+  const quyosh = new THREE.DirectionalLight(0xfff6ea, 1.55);
+  quyosh.position.set(130 - 190, 130 - 150, 330); quyosh.target.position.set(130, 130, 0);
+  quyosh.castShadow = true; quyosh.shadow.mapSize.set(4096, 4096); quyosh.shadow.radius = 5; quyosh.shadow.bias = -0.0006; quyosh.shadow.normalBias = 0.25;
+  Object.assign(quyosh.shadow.camera, { left: -230, right: 230, top: 230, bottom: -230, near: 10, far: 900 });
+  sahna.add(quyosh, quyosh.target);
+
+  let kadr = 0;
+  const chiz = () => { if (!kadr) kadr = requestAnimationFrame(() => { kadr = 0; render.render(sahna, kam); }); };
+  const soya = () => { render.shadowMap.needsUpdate = true; chiz(); };
+  boshqar.addEventListener('change', chiz);
+
+  // ---- Stol: g'adir-budur PEI qoplamali po'lat plastina
+  const naqsh = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), im = x.createImageData(512, 512);
+    let r = 7; for (let i = 0; i < im.data.length; i += 4) { r = (r * 16807) % 2147483647; const v = 90 + (r % 130); im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+    x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.012, 0.012); t.anisotropy = 8; return t;
+  })();
+  const shakl = new THREE.Shape(), R = 6;
+  shakl.moveTo(R, 0); shakl.lineTo(MM - R, 0); shakl.quadraticCurveTo(MM, 0, MM, R); shakl.lineTo(MM, MM - R); shakl.quadraticCurveTo(MM, MM, MM - R, MM);
+  shakl.lineTo(R, MM); shakl.quadraticCurveTo(0, MM, 0, MM - R); shakl.lineTo(0, R); shakl.quadraticCurveTo(0, 0, R, 0);
+  const pei = new THREE.MeshStandardMaterial({ color: 0x1f2022, roughness: 0.7, metalness: 0.2, bumpMap: naqsh, bumpScale: 1.4 });
+  const stol = new THREE.Mesh(new THREE.ExtrudeGeometry(shakl, { depth: 1.6, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.4, bevelSegments: 2 }), pei);
+  stol.position.z = -1.95; stol.receiveShadow = true; sahna.add(stol);
+  const tag = new THREE.Mesh(new THREE.BoxGeometry(MM - 4, MM - 4, 9), new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.6, metalness: 0.4 }));
+  tag.position.set(130, 130, -7.2); sahna.add(tag);
+  const chiziq = [];
+  for (let i = 20; i < MM; i += 20) chiziq.push(i, 4, 0, i, MM - 4, 0, 4, i, 0, MM - 4, i, 0);
+  const tor = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(chiziq, 3)), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07 }));
+  tor.position.z = 0.02; sahna.add(tor);
+
+  // ---- Model
+  const plastik = new THREE.MeshPhysicalMaterial({ color: 0xcfd2d6, roughness: 0.46, clearcoat: 0.18, clearcoatRoughness: 0.5, side: THREE.DoubleSide });
+  const modelM = new THREE.Mesh(new THREE.BufferGeometry(), plastik); modelM.castShadow = modelM.receiveShadow = true; modelM.visible = false; sahna.add(modelM);
+  // Kesilgan qatlam ustidagi qolgan qismi: yengil soya bo'lib ko'rinadi
+  const ustTek = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), kesimTek = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1000);
+  const arvoh = new THREE.Mesh(modelM.geometry, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.055, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: [ustTek] }));
+  arvoh.visible = false; arvoh.renderOrder = 2; sahna.add(arvoh);
+
+  // ---- Qatlamlar: har kesma bitta nusxa, yon tomoni yumaloq ipga o'xshab yoritiladi
+  const uni = { rang: { value: TURLAR.map(() => new THREE.Color()) }, yoq: { value: TURLAR.map(() => 1) } };
+  const bosh = `#include <common>
+    attribute vec4 yol; attribute vec4 shakl; uniform vec3 rang[${TURLAR.length}]; uniform float yoq[${TURLAR.length}]; varying vec3 vIp;
+    vec3 ipJoy() { vec2 d = yol.zw - yol.xy; float l = max(length(d), 1e-4); d /= l; vec2 n = vec2(-d.y, d.x);
+      vec2 p = mix(yol.xy, yol.zw, position.x) + d * (position.x - 0.5) * shakl.y * 0.6 + n * position.y * shakl.y;
+      return vec3(p, shakl.x + (position.z - 1.0) * shakl.z) * yoq[int(shakl.w + 0.5)]; }`;
+  const ulan = (m, rangli) => { m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uni);
+    s.vertexShader = s.vertexShader.replace('#include <common>', bosh).replace('#include <begin_vertex>', 'vec3 transformed = ipJoy();');
+    if (!rangli) return;
+    s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `vec2 yd = yol.zw - yol.xy; yd /= max(length(yd), 1e-4); bool ust = abs(normal.z) > 0.5;
+      vec3 objectNormal = normalize(vec3(vec2(-yd.y, yd.x) * position.y * 2.0 * (ust ? 0.75 : 1.0) + yd * normal.x, (position.z * 2.0 - 1.0) * (ust ? 1.0 : 0.75)));
+      vIp = rang[int(shakl.w + 0.5)];`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIp;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vIp;');
+  }; return m; };
+  const ip = ulan(new THREE.MeshStandardMaterial({ roughness: 0.48, clippingPlanes: [kesimTek], clipShadows: true }), true);
+  const ipSoya = ulan(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, clippingPlanes: [kesimTek], clipShadows: true }), false);
+  let yolM = null;
+
+  let plastikRang = new THREE.Color(0xcfd2d6);
+  const api = {
+    kam, boshqar, chiz, soya, modelM, arvoh,
+    hajm(w, h) { render.setSize(w, h, false); kam.aspect = w / h; kam.updateProjectionMatrix(); chiz(); },
+    fon(qorongi) {
+      const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+      for (const [k, r] of qorongi ? [[0, '#3b3e42'], [0.55, '#2a2c2f'], [1, '#1b1c1e']] : [[0, '#f1f2f3'], [0.6, '#dcdee1'], [1, '#c3c6ca']]) g.addColorStop(k, r);
+      x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+      sahna.background?.dispose?.(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; sahna.background = t;
+      arvoh.material.color.set(qorongi ? 0xffffff : 0x20242a); arvoh.material.opacity = qorongi ? 0.055 : 0.07;
+      chiz();
+    },
+    model(p) {
+      modelM.geometry.dispose();
+      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(silliq(p), 3));
+      modelM.geometry = arvoh.geometry = g; soya();
+    },
+    rang(hex) { // juda qora plastikda shakl ko'rinmay qolmasin
+      plastikRang = new THREE.Color(hex); const h = {}; plastikRang.getHSL(h); if (h.l < 0.09) plastikRang.setHSL(h.h, h.s, 0.09); if (h.l > 0.86) plastikRang.setHSL(h.h, h.s, 0.86);
+      plastik.color.copy(plastikRang);
+    },
+    // ichi=false: hammasi plastik rangida; ichi=true: har tur o'z rangida, infill ajralib turadi
+    ipRang(ichi) { TURLAR.forEach((t, i) => uni.rang.value[i].copy(ichi ? new THREE.Color(t[1]) : plastikRang)); chiz(); },
+    ipYoq(i, y) { uni.yoq.value[i] = y ? 1 : 0; soya(); },
+    yol(seg) {
+      if (yolM) { sahna.remove(yolM); yolM.geometry.dispose(); }
+      const b = new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0, 0.5), geo = new THREE.InstancedBufferGeometry();
+      geo.index = b.index; geo.setAttribute('position', b.attributes.position); geo.setAttribute('normal', b.attributes.normal);
+      const buf = new THREE.InstancedInterleavedBuffer(seg, 8);
+      geo.setAttribute('yol', new THREE.InterleavedBufferAttribute(buf, 4, 0)); geo.setAttribute('shakl', new THREE.InterleavedBufferAttribute(buf, 4, 4));
+      yolM = new THREE.Mesh(geo, ip); yolM.customDepthMaterial = ipSoya; yolM.frustumCulled = false;
+      yolM.castShadow = seg.length / 8 < 1.2e6; yolM.receiveShadow = true; sahna.add(yolM);
+    },
+    yolKor(y) { if (yolM) yolM.visible = y; },
+    yolSon(n, z, kesim) { // n ta kesma, z balandlikkacha; kesim: old tomondan qancha mm olib tashlanadi
+      yolM.geometry.instanceCount = n; ustTek.constant = -z - 0.01; kesimTek.constant = -kesim; soya();
+    },
+  };
+  return api;
+}
+
+// Silliq yuzalar silliq, 30° dan o'tkir qirralar o'tkir ko'rinadi
+function silliq(p) {
+  const n = p.length / 3, N = new Float32Array(p.length), yuz = new Float32Array(p.length / 3), bosh = new Map(), keyin = new Int32Array(n).fill(-1);
+  for (let i = 0, t = 0; i < p.length; i += 9, t += 3) {
+    const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
+    yuz[t] = ay * bz - az * by; yuz[t + 1] = az * bx - ax * bz; yuz[t + 2] = ax * by - ay * bx;
+  }
+  const uz = (t) => Math.hypot(yuz[t], yuz[t + 1], yuz[t + 2]) || 1;
+  for (let v = 0; v < n; v++) {
+    const k = (Math.round(p[v * 3] * 500) * 4194304 + Math.round(p[v * 3 + 1] * 500)) * 131072 + Math.round(p[v * 3 + 2] * 500);
+    const b = bosh.get(k); if (b !== undefined) keyin[v] = b; bosh.set(k, v);
+  }
+  for (const b of bosh.values()) for (let v = b; v >= 0; v = keyin[v]) {
+    const t = Math.floor(v / 3) * 3, l = uz(t); let x = 0, y = 0, z = 0, q = 0;
+    for (let w = b; w >= 0 && q < 200; w = keyin[w], q++) {
+      const u = Math.floor(w / 3) * 3;
+      if ((yuz[t] * yuz[u] + yuz[t + 1] * yuz[u + 1] + yuz[t + 2] * yuz[u + 2]) / (l * uz(u)) > 0.866) { x += yuz[u]; y += yuz[u + 1]; z += yuz[u + 2]; }
+    }
+    const L = Math.hypot(x, y, z) || 1; N[v * 3] = x / L; N[v * 3 + 1] = y / L; N[v * 3 + 2] = z / L;
+  }
+  return N;
+}

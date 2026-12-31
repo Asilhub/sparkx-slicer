@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Slicer</title>
+<script type="importmap">{"imports":{"three":"/web/vendor/three/three.module.js"}}</script>
+<link rel="stylesheet" href="/web/vendor/phosphor/regular/style.css">
+<link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+<main id="sahna">
+  <div class="sur"></div>
+  <canvas id="c"></canvas>
+  <div id="bosh">
+    <i class="ph ph-cube"></i>
+    <h1>Faylni shu yerga tashlang</h1>
+    <p>STL, 3MF, STEP yoki OBJ</p>
+    <button id="ochBtn" class="asosiy">Fayl ochish</button>
+    <div id="orcaYoq" hidden><p>Kesish dvigateli topilmadi. OrcaSlicer ilovasi Applications papkasida turishi kerak.</p><button id="orcaBtn">Yuklab olish sahifasi</button></div>
+    <div id="oxirgi" hidden><h2>Oxirgi fayllar</h2></div>
+  </div>
+  <header id="tepa" hidden>
+    <button id="ochBtn2" title="Boshqa fayl ochish"><i class="ph ph-folder-open"></i></button>
+    <div><b id="nom"></b><span id="olchamYozuv"></span></div>
+    <div class="seg" id="korinish"><button data-v="model">Model</button><button data-v="tayyor">Tayyor detal</button><button data-v="ichi">Ichi</button></div>
+  </header>
+  <nav id="asbob" hidden>
+    <button data-a="yotqiz" title="Eng yaxshi tomonini topib, stolga yotqizadi"><i class="ph ph-magic-wand"></i>Yotqizish</button>
+    <button data-a="yuza" title="Bosgan yuzangiz stolga tushadi"><i class="ph ph-cursor-click"></i>Yuza tanlash</button>
+    <button data-a="x"><i class="ph ph-arrow-clockwise"></i>X 90°</button>
+    <button data-a="y"><i class="ph ph-arrow-clockwise"></i>Y 90°</button>
+    <button data-a="z"><i class="ph ph-arrow-clockwise"></i>Z 45°</button>
+    <button data-a="orqaga" title="Cmd+Z"><i class="ph ph-arrow-u-up-left"></i>Orqaga</button>
+  </nav>
+  <div id="qatlamPanel" hidden>
+    <output id="qz"></output>
+    <input type="range" id="qs" min="1" value="1" step="1" aria-label="Qatlam">
+    <output id="qn"></output>
+  </div>
+  <div id="pastki" hidden><div id="turlar"></div>
+    <label id="kesimQator">Kesib koʻrish<input type="range" id="kesim" min="0" max="100" value="0"></label></div>
+  <div id="xabar" role="status" hidden></div>
+  <div id="yangilash" hidden><span class="aylana"></span>Yangilanmoqda</div>
+  <div id="kutish" hidden><span class="aylana"></span><b></b><button id="toxtat" hidden>Toʻxtatish</button></div>
+</main>
+<aside>
+  <div class="sur"></div>
+  <div id="sozlama">
+    <section><h2>Plastik</h2><div class="seg katta" id="plastik"></div><p class="izoh ogoh" id="plastikOgoh"></p>
+      <div id="uyaQator" hidden><div id="uya"></div><p class="izoh" id="uyaIzoh"></p></div>
+      <div class="ikki">
+        <label>Soplo<span><input id="soplo" type="number" min="170" max="300" step="5">°C</span></label>
+        <label>Stol<span><input id="stol" type="number" min="0" max="100" step="5">°C</span></label>
+      </div></section>
+    <section><h2>Sifat</h2><div class="seg katta" id="sifat"></div>
+      <label class="qator">Tezlik<input id="tezlik" type="range" min="40" max="120" step="10"><output id="tezlikN"></output></label><p class="qolda" data-g="tezlik"></p></section>
+    <section><h2>Infill</h2>
+      <button id="naqsh" popovertarget="naqshlar"><span class="rasm"></span><b></b><i class="ph ph-caret-up-down"></i></button>
+      <div id="naqshlar" popover></div><p class="qolda" data-g="naqsh"></p>
+      <label class="qator">Toʻldirish<input id="foiz" type="range" min="0" max="100" step="5"><output id="foizN"></output></label><p class="qolda" data-g="foiz"></p>
+      <button id="ichiBtn" class="chiziq"><i class="ph ph-stack"></i>Ichini koʻrish</button><p class="izoh" id="ichiIzoh"></p></section>
+    <section><h2>Tayanch</h2><div class="seg" id="tayanch"><button data-v="avto">Avto</button><button data-v="yoq">Yoʻq</button><button data-v="daraxt">Daraxt</button><button data-v="oddiy">Oddiy</button></div>
+      <p class="izoh" id="tayanchIzoh"></p><p class="qolda" data-g="tayanch"></p></section>
+    <section><h2>Stolga yopishish hoshiyasi</h2><div class="seg" id="hoshiya"><button data-v="avto">Avto</button><button data-v="yoq">Yoʻq</button><button data-v="bor">Bor</button></div>
+      <p class="izoh" id="hoshiyaIzoh"></p><p class="qolda" data-g="hoshiya"></p></section>
+    <section id="olchamSec"><h2>Oʻlcham</h2>
+      <div class="tort"><label>X<input id="ox" type="number" min="0.1" step="any"></label><label>Y<input id="oy" type="number" min="0.1" step="any"></label><label>Z<input id="oz" type="number" min="0.1" step="any"></label><label>%<input id="of" type="number" min="1" step="any"></label></div>
+      <label class="belgi"><input type="checkbox" id="mutanosib" checked> Nisbatini saqlash</label></section>
+    <button id="hammasi" class="chiziq"><i class="ph ph-sliders-horizontal"></i>Hamma sozlamalar<span id="ozgarganN"></span></button>
+  </div>
+  <footer>
+    <div id="natija" hidden>
+      <div class="raqam"><div><b id="vaqt"></b><span>vaqt</span></div><div><b id="gramm"></b><span>plastik</span></div></div>
+      <p id="haqiqiy"></p>
+    </div>
+    <ul id="ogohlar"></ul>
+    <button id="yangi" class="chiziq" hidden><i class="ph ph-arrow-circle-up"></i><span></span></button>
+    <div id="printerQator"><p id="printer"></p><button id="manzilBtn">Manzil</button></div>
+    <button id="kes" class="asosiy" disabled>Kesish</button>
+    <div id="yakun" hidden>
+      <button id="chop" class="asosiy"><i class="ph ph-paper-plane-tilt"></i>Printerga</button>
+      <button id="saqla" title="Faylga saqlash"><i class="ph ph-download-simple"></i></button>
+    </div>
+  </footer>
+</aside>
+<dialog id="hammasiD">
+  <header><h2>Hamma sozlamalar</h2><input id="qidir" type="search" placeholder="Qidirish: soplo, speed, brim…"><label class="belgi"><input type="checkbox" id="faqatOz"> Faqat oʻzgartirilgan</label><button id="yopD">Yopish</button></header>
+  <div id="royxat"></div>
+</dialog>
+<dialog id="manzilD"><form method="dialog"><h2>Printer manzili</h2>
+  <p class="izoh">Printer ekranidagi Tarmoq (Network) boʻlimida yozilgan IP manzil.</p>
+  <input id="manzil" type="text" placeholder="192.168.1.50" autocomplete="off" spellcheck="false">
+  <div class="tugmalar"><button value="ok" class="asosiy">Saqlash</button><button value="">Bekor qilish</button></div></form></dialog>
+<dialog id="sorov"><h2></h2><div class="tana"></div><div class="tugmalar"></div></dialog>
+<script type="module" src="/web/app.js"></script>
+</body>
+</html>
